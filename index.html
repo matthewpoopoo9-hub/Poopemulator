@@ -170,6 +170,18 @@ body.has-games #open{top:auto;bottom:12px;translate:-50% 0;padding:10px 24px;fon
 body.has-games #status:not(:empty){z-index:3;bottom:74px;left:50%;translate:-50% 0;width:min(84%,320px);padding:10px;border-radius:12px;border:1px solid #555;color:#222;text-shadow:none;background:#eee;box-shadow:0 6px 16px #000a}
 #status.sad::before{content:"";display:block;width:72px;height:72px;margin:0 auto 4px;background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJ3IiB4Mj0iMCIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiNiMDZhMzIiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM0YzIzMGUiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz4KPHBhdGggZD0iTTM2IDIyTDI0IDVNNjIgMjJMNzYgNSIgc3Ryb2tlPSIjOTk5IiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxyZWN0IHg9IjQiIHk9IjE4IiB3aWR0aD0iOTIiIGhlaWdodD0iNzYiIHJ4PSIxNCIgZmlsbD0idXJsKCN3KSIgc3Ryb2tlPSIjMmExNjA4IiBzdHJva2Utd2lkdGg9IjMiLz4KPHJlY3QgeD0iMTMiIHk9IjI3IiB3aWR0aD0iNjAiIGhlaWdodD0iNTgiIHJ4PSIxMyIgZmlsbD0iIzlhOWE5YSIgc3Ryb2tlPSIjMTExIiBzdHJva2Utd2lkdGg9IjQiLz48cGF0aCBkPSJNMjYgNDNsMTAgMTBtMC0xMEwyNiA1M001MCA0M2wxMCAxMG0wLTEwTDUwIDUzTTI4IDcycTUtOCAxMC0zdDEwIDB0MTAgMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTExIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8Y2lyY2xlIGN4PSI4NCIgY3k9IjM4IiByPSI2IiBmaWxsPSIjZGRkIi8+PGNpcmNsZSBjeD0iODQiIGN5PSI1NiIgcj0iNiIgZmlsbD0iI2RkZCIvPjxwYXRoIGQ9Ik03NyA3MmgxNE03NyA3OGgxNE03NyA4NGgxNCIgc3Ryb2tlPSIjMWEwYzA0IiBzdHJva2Utd2lkdGg9IjMiLz48L3N2Zz4=) center/contain no-repeat}
 #shelf img.sad{box-shadow:none;filter:drop-shadow(0 3px 4px #000a)}
+/* Library icons, early iPhone home screen: rounded square, curved top gloss, small bold label. */
+body.has-games #shelf{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));grid-auto-rows:102px}
+#shelf{--plank:repeating-linear-gradient(#0000 0 89px,#e0ac72 89px 91px,#8a5229 91px 98px,#0007 98px 102px,#0000 102px 102px)}
+body.has-games #shelf{background:var(--plank) local,repeating-linear-gradient(93deg,#0000 0 7px,#0002 7px 9px,#0000 9px 23px,#fff1 23px 25px),#6b3a1c}
+#shelf li{padding-top:10px}
+#shelf .tile,#shelf .tile:not(:has(img)){position:relative;width:60px;height:60px;margin:0;border:0;border-radius:11px;overflow:hidden;background:#000;box-shadow:0 2px 4px #000a}
+#shelf .tile img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:0;box-shadow:none}
+#shelf .tile img.sad{object-fit:contain;padding:5px;filter:none;background:linear-gradient(#777,#222)}
+#shelf .tile::after{content:"";position:absolute;inset:0;border-radius:11px;pointer-events:none;background:radial-gradient(ellipse 90% 58% at 50% -6%,#fffc 0,#fff4 99%,#fff0 100%);box-shadow:inset 0 1px 0 #fff8,inset 0 0 0 1px #0004}
+#shelf .tile:active{filter:brightness(.55)}
+#shelf span{width:74px;margin-top:5px;font:700 11px "Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000a}
+#shelf .del{top:2px;right:auto;left:calc(50% - 40px);width:auto;min-width:24px;min-height:24px;height:24px;padding:0 5px;border-radius:12px;background:#000;border:2px solid #fff;box-shadow:0 1px 3px #000a;z-index:1}
 </style>
 </head>
 <body>
@@ -5145,6 +5157,32 @@ async function repoFiles() {
   }
   throw new Error('No games found. Check the roms folder and that the repository is public.');
 }
+/* Icons can be any picture or a short video: whatever the browser can open is re-encoded as a small PNG. */
+const ICON_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jpe: 'image/jpeg', jfif: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+  svg: 'image/svg+xml', bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif', heic: 'image/heic', tif: 'image/tiff', tiff: 'image/tiff',
+  webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime' };
+const within = (ms, promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('Timed out')), ms))]);
+async function openPicture(url, video) {
+  if (!video) { const img = new Image(); img.src = url; await img.decode(); return img; }
+  const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto', src: url });
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; v.play().catch(() => {}); });
+  v.pause();
+  return v;
+}
+async function toPng(path, type) {
+  const res = await fetch(path);
+  if (!res.ok) return null;
+  const mime = ICON_TYPES[type], url = URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: mime }));
+  try {
+    const video = mime.startsWith('video');
+    // a wrong extension is common, so try the other kind too
+    const pic = await within(4000, openPicture(url, video)).catch(() => within(4000, openPicture(url, !video)));
+    const w = pic.videoWidth || pic.naturalWidth || 256, h = pic.videoHeight || pic.naturalHeight || 256, side = Math.min(w, h);
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+    canvas.getContext('2d').drawImage(pic, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 256, 256);
+    return await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
 async function loadShop() {
   const folders = new Map();
   for (const p of await repoFiles()) {
@@ -5156,7 +5194,9 @@ async function loadShop() {
     if (!rom) return;
     const base = `roms/${urlOf(folder)}/`;
     const info = files.includes('data.json') ? await fetch(`${base}data.json`, { cache: 'no-cache' }).then(r => r.json()).catch(() => ({})) : {};
-    return { ...info, folder, title: String(info.title || folder), rom: base + urlOf(rom), type: ext(rom), icon: files.includes('icon.png') ? `${base}icon.png` : '' };
+    const icon = Object.keys(ICON_TYPES).map(t => files.find(f => f.toLowerCase() === `icon.${t}`)).find(Boolean);
+    const art = icon ? await toPng(base + urlOf(icon), ext(icon)).catch(() => null) : null;
+    return { ...info, folder, art, title: String(info.title || folder), rom: base + urlOf(rom), type: ext(rom), icon: art ? URL.createObjectURL(art) : '' };
   }));
   return games.filter(Boolean);
 }
@@ -5169,8 +5209,7 @@ async function getGame(g, button) {
     const res = await fetch(g.rom);
     if (!res.ok) throw new Error();
     const file = new File([await res.arrayBuffer()], `${g.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || g.folder}.${g.type}`); // saves are named after the data.json title
-    const art = g.icon ? await fetch(g.icon).then(r => r.ok ? r.blob() : null).catch(() => null) : null;
-    shopMeta.set(file.name, { title: g.title, ...(art && { art }) });
+    shopMeta.set(file.name, { title: g.title, ...(g.art && { art: g.art }) });
     $('store').hidden = true; start(file);
   } catch { $('shopnote').textContent = 'Download failed. Try again.'; button.disabled = false; }
 }
@@ -5203,8 +5242,26 @@ function drawShop() {
   $('shoplist').replaceChildren(...rows);
   $('shopnote').textContent = rows.length ? '' : 'Nothing here yet.';
 }
+/* App launch like early iPhone OS: the home screen flies apart while a blank app zooms up from the centre. */
+function launchStore() {
+  const store = $('store');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { store.hidden = false; return; }
+  const cx = innerWidth / 2, cy = innerHeight / 2;
+  const home = [...document.querySelectorAll('#shelf li, #open, #storebtn, #about, #flag')]
+    .map(el => ({ el, box: el.getBoundingClientRect() })).filter(({ box }) => box.width); // measure before covering
+  store.hidden = false;
+  for (const { el, box } of home) {
+    const dx = box.left + box.width / 2 - cx, dy = box.top + box.height / 2 - cy;
+    const far = Math.max(innerWidth, innerHeight) / (Math.hypot(dx, dy) || 1);
+    el.animate([{ transform: 'none' }, { transform: `translate(${dx * far}px, ${dy * far || innerHeight}px)` }], { duration: 300, easing: 'ease-in' });
+  }
+  store.animate([{ transform: 'scale(.1)', opacity: 0 }, { opacity: 1, offset: .4 }, { transform: 'none', opacity: 1 }],
+    { duration: 350, easing: 'cubic-bezier(.3,.1,.2,1)' });
+  for (const part of store.children) // blank until the zoom is done
+    part.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 350, fill: 'backwards' });
+}
 $('storebtn').onclick = async () => {
-  $('store').hidden = false;
+  launchStore();
   if (shop) return drawShop();
   $('shopnote').textContent = 'Loading…';
   try { shop = await loadShop(); drawShop(); } catch (e) { $('shopnote').textContent = e.message; }
