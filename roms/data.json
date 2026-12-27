@@ -1,1 +1,8 @@
-
+{
+  "title": "My First Game",
+  "developer": "Your Name",
+  "category": "Platformer",
+  "date": "2026-12-27",
+  "hot": true,
+  "featured": true
+}
