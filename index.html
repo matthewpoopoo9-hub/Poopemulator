@@ -56,7 +56,7 @@ body.app{grid-template:"screen" 1fr/100%}
 .app #pad{display:none}
 .app header{position:fixed;z-index:2;top:env(safe-area-inset-top);left:50%;translate:-50% 0;padding:2px;opacity:.45}
 .app header button{min-height:26px;padding:0 8px;font-size:11px;white-space:nowrap}
-.app #menu,.app #save,.app #load{display:none}
+.app #menu{display:none}
 
 /* Brushed metal, early iPhone OS */
 body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#222;background:repeating-linear-gradient(90deg,#fff0 0 1px,#fff3 1px 2px,#0000000d 2px 4px),linear-gradient(#d8d8d8,#a9a9a9 50%,#c4c4c4)}
@@ -114,6 +114,22 @@ body.playing.land:not(.app) #pad{display:contents}
 #settings #amount{display:block}
 #settings #amount[hidden]{display:none}
 #bytes{display:block;width:100%}
+#slots{position:fixed;z-index:5;inset:50% auto auto 50%;translate:-50% -50%;width:min(92%,360px);max-height:90%;overflow:auto;padding:0 14px 14px}
+#slots[hidden]{display:none}
+#slots,#slots *{touch-action:pan-y}
+#slots h2{margin:0 -14px 10px;padding:10px;text-align:center;font-size:17px;border-bottom:1px solid #666}
+#slots p{font-size:12px;margin:8px 0}
+#slotgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#slotgrid button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:6px;font-size:11px;line-height:1.2}
+#slotgrid img,#slotgrid i{width:100%;aspect-ratio:4/3;object-fit:contain;background:#000;border:1px solid #333;border-radius:4px}
+#slotclose{width:100%}
+#settings .pane{display:block}
+#settings .pane[hidden]{display:none}
+#settings .tabs{gap:0;margin-top:4px}
+.tabs button{flex:1;border-radius:0}
+.tabs button:first-child{border-radius:8px 0 0 8px}
+.tabs button:last-child{border-radius:0 8px 8px 0}
+.glass .tabs button[aria-selected=true]{color:#fff;text-shadow:0 -1px 0 #000;background:linear-gradient(#5f7fae,#3c5d91 49%,#2d4f86 51%,#3f66a0);box-shadow:inset 0 2px 4px #0008}
 #modpanel{position:fixed;z-index:5;inset:50% auto auto 50%;translate:-50% -50%;width:min(92%,360px);max-height:90%;overflow:auto;padding:0 14px 14px;touch-action:pan-y}
 #modpanel[hidden]{display:none}
 #modpanel *{touch-action:manipulation}
@@ -176,16 +192,14 @@ body.has-games #status:not(:empty){z-index:3;bottom:74px;left:50%;translate:-50%
   <canvas id="canvas" tabindex="0"></canvas>
   <ul id="shelf" aria-label="Your games"></ul>
   <label id="open">Choose a game<input id="rom" type="file"></label>
+  <button id="storebtn"><i class="blank"></i>Homebrew Store</button>
   <small id="about">NES, Genesis and GBA built in; Master System and Game Gear too; SNES, Game Boy, Virtual Boy, 32X and Game & Watch download when first used. Built on RetroArch (GPLv3), FCEUmm (GPLv2) and Genesis Plus GX (© Charles MacDonald, Eke-Eke; non-commercial use only, no warranty). Source: github.com/libretro</small>
   <p id="status" role="status"></p>
 </main>
 <section id="settings" class="glass" hidden>
   <h2><span id="chip"></span>Settings</h2>
-  <label>Color theme<select id="theme"></select></label>
-  <p>Or tap the wheel to see the 5 closest themes.</p>
-  <span id="wheel" role="img" aria-label="Color wheel"></span>
-  <label>Brightness<input id="bright" type="range" min="15" max="100" value="100"></label>
-  <div id="near"></div>
+  <div class="tabs" role="tablist"><button role="tab" data-tab="main" aria-selected="true">General</button><button role="tab" data-tab="look" aria-selected="false">Themes</button></div>
+  <div class="pane" id="pane-main">
   <label>Resume where you left off<select data-s="resume"><option value="1">On</option><option value="0">Off (start fresh)</option></select></label>
   <label>Genesis widescreen<select data-s="wide"><option value="0">Off</option><option value="6">16:10</option><option value="10">16:9</option></select></label>
   <label>Fix in-game slowdown<select data-s="boost"><option value="0">Off (original speed)</option><option value="1">On (CPU overclock)</option><option value="2">Strong</option></select></label>
@@ -200,6 +214,14 @@ body.has-games #status:not(:empty){z-index:3;bottom:74px;left:50%;translate:-50%
   <div><button id="export">Back up saves</button></div>
   <label>Restore saves from a backup<input id="import" type="file"></label>
   <p id="backupnote" role="status"></p>
+  </div>
+  <div class="pane" id="pane-look" hidden>
+  <label>Color theme<select id="theme"></select></label>
+  <p>Or tap the wheel to see the 5 closest themes.</p>
+  <span id="wheel" role="img" aria-label="Color wheel"></span>
+  <label>Brightness<input id="bright" type="range" min="15" max="100" value="100"></label>
+  <div id="near"></div>
+  </div>
   <div><button id="apply">Save and restart</button><button id="close">Close</button></div>
 </section>
 <section id="modpanel" class="glass" hidden>
@@ -210,6 +232,12 @@ body.has-games #status:not(:empty){z-index:3;bottom:74px;left:50%;translate:-50%
   <p id="modnote" role="status"></p>
   <p>Restarting loses progress you haven't saved. Each mix of mods keeps its own saves; your ROM file is never changed.</p>
   <div><button id="modapply">Restart with these mods</button><button id="modclose">Close</button></div>
+</section>
+<section id="slots" class="glass" hidden>
+  <h2 id="slottitle"></h2>
+  <div id="slotgrid"></div>
+  <p id="slotnote" role="status"></p>
+  <div><button id="slotclose">Close</button></div>
 </section>
 <div id="pad">
   <div class="shoulders"><b data-k="KeyQ">L</b><b data-k="KeyW">R</b></div>
@@ -3932,6 +3960,50 @@ function parsePatch(bytes) {
 }
 window.parsePatch = parsePatch;
 </script>
+<style>
+#storebtn{position:absolute;left:50%;top:calc(50% + 46px);translate:-50% 0;background:none;border:0;padding:0;color:inherit;font:700 11px Helvetica,Arial,sans-serif}
+body.has-games #storebtn{left:8px;top:auto;bottom:6px;translate:none}
+#store .blank,#storebtn .blank{display:block;width:57px;height:57px;margin:0 auto 3px;border-radius:10px;background:linear-gradient(#fff9,#fff3 49%,#0000 50%),#8b929c;box-shadow:0 1px 3px #0008}
+#store{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:#a8a8a8;color:#000;font:15px "Helvetica Neue",Helvetica,Arial,sans-serif}
+#store[hidden],#shopseg[hidden],#storebtn[hidden],#shopfind[hidden]{display:none}
+#store button{flex:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer}
+#store b{all:unset;display:block;font-weight:700}
+#store header{display:flex;gap:8px;justify-content:center;align-items:center;padding:calc(7px + env(safe-area-inset-top)) 8px 7px;background:linear-gradient(#b7c4d5,#8fa2bc 50%,#8094b0 51%,#6d83a3);border-bottom:1px solid #2d3642}
+#store header button{height:30px;padding:0 10px;border:1px solid #47566f;color:#fff;font-size:13px;font-weight:700;text-shadow:0 -1px 0 #0008;background:linear-gradient(#a9b8ce,#7e93b3 50%,#6f86a8 51%,#7890b2)}
+#store #shopclose{border-radius:5px}
+#shopseg{display:flex;flex:1;max-width:250px}
+#store #shopseg button{flex:1}
+#store #shopseg button:first-child{border-radius:6px 0 0 6px;border-right:0}
+#store #shopseg button:last-child{border-radius:0 6px 6px 0}
+#store header button.on{background:linear-gradient(#6d84a8,#48628c 50%,#3d5884 51%,#4a6793);box-shadow:inset 0 1px 4px #0007}
+#shopbody{flex:1;overflow:auto;touch-action:pan-y}
+#shopfind{display:block;box-sizing:border-box;width:100%;padding:9px 12px;border:0;border-bottom:1px solid #666;font-size:16px;background:#fff}
+#banners{display:flex;gap:10px;padding:0 10px;border-bottom:1px solid #777}
+#banners:empty{display:none}
+#store #banners button{flex:1;min-width:0;margin:10px 0;padding:8px;border:1px solid #555;border-radius:8px;background:linear-gradient(#666,#222);color:#fff;font-size:13px}
+#banners img,#banners .blank{display:block;width:57px;height:57px;border-radius:10px;object-fit:cover;margin:0 auto 4px}
+#shoplist{list-style:none;margin:0;padding:0}
+#shoplist li:nth-child(even){background:#999}
+#store .row{display:flex;gap:11px;align-items:center;width:100%;padding:10px;border-bottom:1px solid #868686;text-align:left}
+#store .row:active{background:#2a6fdb;color:#fff}
+.row img,#store .row .blank{width:57px;height:57px;border-radius:10px;object-fit:cover;margin:0;flex:none}
+#store .row span{flex:1;min-width:0;overflow-wrap:anywhere}
+#store .row small{display:block;position:static;width:auto;padding:0;text-align:left;font-size:12px;font-weight:700;opacity:.7}
+#store .row b{font-size:16px}
+#store .row em{font-style:normal;font-weight:700;font-size:13px;white-space:nowrap;opacity:.75}
+#shopnote{margin:14px;text-align:center;font-weight:700}
+#shopnote:empty{display:none}
+#store nav{display:flex;gap:2px;padding:2px 2px calc(2px + env(safe-area-inset-bottom));background:linear-gradient(#3c3c3c,#1c1c1c 24px,#000 25px);border-top:1px solid #000}
+#store nav button{flex:1;padding:4px 0;border-radius:4px;color:#999;font-size:10px;font-weight:700}
+#store nav button.on{color:#fff;background:#fff2}
+#store nav svg{display:block;width:26px;height:26px;margin:0 auto 1px;fill:currentColor}
+#store nav button.on svg{color:#59b0ff}
+</style>
+<div id="store" hidden role="dialog" aria-label="Homebrew Store">
+  <header><button id="shopclose">Close</button><div id="shopseg"><button data-seg="new">New</button><button data-seg="hot">What’s Hot</button></div></header>
+  <div id="shopbody"><input id="shopfind" type="search" placeholder="Search homebrew" hidden><div id="banners"></div><ul id="shoplist"></ul><p id="shopnote" role="status"></p></div>
+  <nav><button data-tab="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7h7l-5.500 4.500 2 7.500-6.500-4.500-6.500 4.500 2-7.500L2 9h7z"/></svg>Featured</button><button data-tab="cats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Categories</button><button data-tab="find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 105 12l5 5 2-2-5-5A7 7 0 0010 3zm0 3a4 4 0 110 8 4 4 0 010-8z"/></svg>Search</button></nav>
+</div>
 <script type="module">
 let core;
 const CORES = { nes: 'fceumm', fds: 'fceumm', unf: 'fceumm', unif: 'fceumm',
@@ -4137,9 +4209,22 @@ const PRIDE = {
   Lesbian: 'd52d00 ff9a56 ffffff d362a4 a30262', 'Gay men': '078d70 26ceaa 98e8c1 ffffff 7bade2 5049cc 3d1a78',
   Asexual: '000000 a3a3a3 ffffff 800080', Aromantic: '3da542 a7d379 ffffff a9a9a9 000000', Nonbinary: 'fcf434 ffffff 9c59d1 2c2c2c',
   Genderfluid: 'ff76a4 ffffff c011d7 000000 2f3cbe', Genderqueer: 'b57edc ffffff 4a8123',
-  Agender: '000000 bcc4c7 ffffff b8f483 ffffff bcc4c7 000000', Demisexual: 'ffffff*5 6e0070*2 d2d2d2*5', Intersex: 'ffda00' };
+  Agender: '000000 bcc4c7 ffffff b8f483 ffffff bcc4c7 000000', Demisexual: 'ffffff*5 6e0070*2 d2d2d2*5', Intersex: 'ffda00',
+  Omnisexual: 'fe9ace ff53bf 200044 6760fe 8ea6ff', Polysexual: 'f61cb9 07d569 1c92f6', Abrosexual: '75ca92 b2e4c5 ffffff e695b6 d9446c',
+  Greysexual: '740194 aeb1aa ffffff aeb1aa 740194', Aroace: 'e28c00 eccd00 ffffff 62aedc 203856', Demiromantic: 'ffffff*5 3da542*2 d2d2d2*5',
+  Demiboy: '7f7f7f c4c4c4 9ad9ea ffffff 9ad9ea c4c4c4 7f7f7f', Demigirl: '7f7f7f c4c4c4 ffaec9 ffffff ffaec9 c4c4c4 7f7f7f',
+  Bigender: 'c479a2 eda5cd d6c7e8 ffffff d6c7e8 9ac7e8 6d82d1', Trigender: 'ff95c5 9581ff 67d567 9581ff ff95c5',
+  Pangender: 'fff798 ffddcd ffebfb ffffff ffebfb ffddcd fff798', Neutrois: 'ffffff 1f9f00 000000', Androgyne: 'fe007f 9832ff 00b8e7', Maverique: 'fff344 ffffff f49622',
+  'Progress, intersex-inclusive': 'e40303 ff8c00 ffed00 008026 004dff 750787', 'Rainbow 1978': 'ff69b4 ff0000 ff8e00 ffff00 008e00 00c0c0 400098 8e008e',
+  Philadelphia: '000000 785017 e40303 ff8c00 ffed00 008026 004dff 750787', 'Lipstick lesbian': 'a50062 b75592 d063a6 ededeb e4accf c54e54 8a1e04',
+  Androsexual: '01ccff 603524 b799de', Gynesexual: 'f4a9b7 903f2b 5b953b', Genderflux: 'f47694 f2a2b9 cecece 7ce0f7 3ecdf9 fff48d',
+  Leather: '000000 18186b 000000 18186b ffffff 18186b 000000 18186b 000000', 'Straight ally': '000000 ffffff 000000 ffffff 000000 ffffff' };
 const TINT = { Rainbow: '8a4fb0', Progress: '6fb7e8', Transgender: '5bcefa', Bisexual: '9b4f96', Pansexual: 'ff5fa8', Lesbian: 'e8805a', 'Gay men': '26a98c',
-  Asexual: '800080', Aromantic: '3da542', Nonbinary: '9c59d1', Genderfluid: 'c011d7', Genderqueer: 'b57edc', Agender: '9fce7c', Demisexual: '6e0070', Intersex: 'ffda00' };
+  Asexual: '800080', Aromantic: '3da542', Nonbinary: '9c59d1', Genderfluid: 'c011d7', Genderqueer: 'b57edc', Agender: '9fce7c', Demisexual: '6e0070', Intersex: 'ffda00',
+  Omnisexual: 'ff53bf', Polysexual: '1c92f6', Abrosexual: '75ca92', Greysexual: '740194', Aroace: 'e28c00', Demiromantic: '3da542', Demiboy: '9ad9ea',
+  Demigirl: 'ffaec9', Bigender: 'c479a2', Trigender: '9581ff', Pangender: 'ffddcd', Neutrois: '1f9f00', Androgyne: '9832ff', Maverique: 'f49622',
+  'Progress, intersex-inclusive': 'ffda00', 'Rainbow 1978': 'ff69b4', Philadelphia: '785017', 'Lipstick lesbian': 'b75592', Androsexual: '01ccff',
+  Gynesexual: 'f4a9b7', Genderflux: 'f47694', Leather: '18186b', 'Straight ally': '6f747c' };
 function flagImage(name) {
   const bands = PRIDE[name].split(' ').map(x => x.split('*'));
   const total = bands.reduce((n, [, h = 1]) => n + +h, 0);
@@ -4147,7 +4232,15 @@ function flagImage(name) {
   for (const [c, h = 1] of bands) { art += `<rect y="${y}" width="100" height="${h * 60 / total + .2}" fill="#${c}"/>`; y += h * 60 / total; }
   if (name === 'Progress') ['000000 50', '613915 42', '5bcefa 34', 'f5a9b8 26', 'ffffff 18'].forEach(t => {
     const [c, x] = t.split(' '); art += `<path d="M0 0H${x - 18}L${+x} 30L${x - 18} 60H0Z" fill="#${c}"/>`; });
-  if (name === 'Demisexual') art += '<path d="M0 0L38 30L0 60Z" fill="#000"/>';
+  if (name === 'Demisexual' || name === 'Demiromantic') art += '<path d="M0 0L38 30L0 60Z" fill="#000"/>';
+  if (name === 'Progress, intersex-inclusive') {
+    ['000000 58', '613915 50', '5bcefa 42', 'f5a9b8 34', 'ffffff 26', 'ffda00 18'].forEach(t => {
+      const [c, x] = t.split(' '); art += `<path d="M0 0H${x - 18}L${+x} 30L${x - 18} 60H0Z" fill="#${c}"/>`; });
+    art += '<circle cx="7" cy="30" r="4.5" fill="none" stroke="#7902aa" stroke-width="2"/>';
+  }
+  if (name === 'Leather') art += '<path d="M18 24C10 18 6 14 8 9C10 4 16 5 18 10C20 5 26 4 28 9C30 14 26 18 18 24Z" fill="#e40303"/>';
+  if (name === 'Straight ally') art += '<linearGradient id="a" x1="0" y1="0" x2="0" y2="1">' + ['e40303', 'ff8c00', 'ffed00', '008026', '004dff', '750787']
+    .map((c, i) => `<stop offset="${i / 5}" stop-color="#${c}"/>`).join('') + '</linearGradient><path d="M50 8L84 60H65L50 36L35 60H16Z" fill="url(#a)"/>';
   if (name === 'Intersex') art += '<circle cx="50" cy="30" r="16" fill="none" stroke="#7902aa" stroke-width="5"/>';
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" preserveAspectRatio="none">${art}</svg>`)}")`;
 }
@@ -4171,6 +4264,13 @@ for (const [label, set] of [['Classic', PLAIN], ['Color shades', WHEEL], ['Pride
   $('theme').append(group);
 }
 $('theme').onchange = e => setTheme(e.target.value);
+for (const tab of document.querySelectorAll('[data-tab]')) tab.onclick = () => {
+  for (const t of document.querySelectorAll('[data-tab]')) {
+    t.setAttribute('aria-selected', t === tab);
+    $(`pane-${t.dataset.tab}`).hidden = t !== tab;
+  }
+  $('settings').scrollTop = 0;
+};
 /* Colour wheel: angle picks the hue, distance from the centre picks the strength. */
 let picked = null;
 function showNearest() {
@@ -4202,19 +4302,34 @@ setTheme(saved);
 async function saveForOffline() {
   if (!navigator.serviceWorker || !window.caches || !location.protocol.startsWith('http')) return;
   const say = t => { if (!Module) status.textContent = t; };
-  try {
-    await navigator.serviceWorker.register('sw.js');
-    await navigator.serviceWorker.ready;
-    const app = await caches.open('app'), cores = await caches.open('cores');
-    say('Saving for offline play…');
-    if (!await app.match(location.href, { ignoreSearch: true })) await app.add(location.href);
-    for (const name of ['snes9x', 'gambatte', 'mednafen_vb', 'picodrive', 'gw']) {
-      const url = `${REMOTE}${name}_libretro.zip`;
-      if (!await cores.match(url)) await cores.add(url);
+  /* Each step is tried on its own (twice), so one bad download doesn't lose the rest. */
+  const attempt = async job => {
+    for (let n = 0; n < 2; n++) {
+      try { await job(); return true; }
+      catch (e) { console.warn(e); if (e.name === 'QuotaExceededError') { full = true; break; } }
     }
-    navigator.storage?.persist?.();
-    say('Ready to play offline');
-  } catch { say('Offline copy not saved. Reload while online.'); }
+    return false;
+  };
+  let full = false;
+  const missed = [];
+  say('Saving for offline play…');
+  if (!await attempt(async () => {
+    const app = await caches.open('app');
+    if (!await app.match(location.href, { ignoreSearch: true })) await app.add(location.href);
+  })) missed.push('the page');
+  for (const name of ['snes9x', 'gambatte', 'mednafen_vb', 'picodrive', 'gw']) {
+    if (!await attempt(async () => {
+      const cores = await caches.open('cores'), url = `${REMOTE}${name}_libretro.zip`;
+      if (!await cores.match(url)) await cores.add(url);
+    })) missed.push(name);
+  }
+  /* Registered last, and without waiting on "ready", which never settles if this fails. */
+  const worker = await attempt(() => navigator.serviceWorker.register('sw.js'));
+  navigator.storage?.persist?.();
+  if (full) say('Offline copy not saved. This browser is out of storage space.');
+  else if (!worker) say('Offline copy not saved. sw.js could not be loaded.');
+  else if (missed.length) say(`Offline copy incomplete. Missed: ${missed.join(', ')}. Reload while online.`);
+  else say('Ready to play offline');
 }
 saveForOffline();
 
@@ -4315,12 +4430,16 @@ function corrupt(data) {
 /* Boot */
 async function start(file) {
   core = await coreFor(file);
+  if (!core && ext(file.name) !== 'zip') { // missing or unusual extension: ask the header
+    const header = readHeader(new Uint8Array(await file.arrayBuffer()));
+    if (header) { file = new File([file], `${file.name}.${header.type}`); core = await coreFor(file); }
+  }
   if (!core) { status.textContent = 'That file type is not supported.'; return; }
   const builtIn = !!window.FACTORIES[core];
   const overlay = core === 'fceumm' || core === 'genesis_plus_gx_wide'; // others use the page's own pad
   corrupted = glitch.on;
   if (core === 'genesis_plus_gx_wide' || core === 'picodrive') genesisPad();
-  $('open').hidden = true; $('about').hidden = true; $('shelf').hidden = true; document.body.classList.remove('has-games'); status.textContent = 'Loading…';
+  $('open').hidden = true; $('storebtn').hidden = true; $('about').hidden = true; $('shelf').hidden = true; document.body.classList.remove('has-games'); status.textContent = 'Loading…';
   try {
     let factory = window.FACTORIES[core], wasmBinary;
     if (builtIn) {
@@ -4357,7 +4476,7 @@ async function start(file) {
       fceumm_overclocking: ['disabled', '2x-Postrender', '2x-VBlank'][prefs.boost],
     }));
     FS.writeFile(`${ROOT}/retroarch.cfg`, Object.entries({
-      menu_driver: 'glui', audio_driver: 'rwebaudio', menu_ignore_missing_assets: true, rgui_show_start_screen: false, assets_directory: `${ROOT}/assets`,
+      menu_driver: 'glui', savestate_thumbnail_enable: true, video_gpu_screenshot: false, audio_driver: 'rwebaudio', menu_ignore_missing_assets: true, rgui_show_start_screen: false, assets_directory: `${ROOT}/assets`,
       input_overlay_enable: overlay, input_overlay_hide_in_menu: true, input_overlay_opacity: 0.7, input_overlay_auto_rotate: true, input_overlay_auto_scale: true,
       input_overlay: `${ROOT}/assets/overlay/${core === 'fceumm' ? 'nes' : 'genesis'}.cfg`, 
       savefile_directory: `${ROOT}/save`, savestate_directory: `${ROOT}/state`,
@@ -4367,6 +4486,7 @@ async function start(file) {
       input_rewind: 'r', input_hold_fast_forward: 'l', input_toggle_fast_forward: 'space', run_ahead_enabled: false,
       materialui_menu_color_theme: 9, video_font_enable: false, menu_enable_widgets: false,
     }).map(([k, v]) => `${k} = "${v}"`).join('\n'));
+    slotGame = { key: `${gameId}:${name}`, file: `${name.replace(/\.[^.]+$/, '')}.state` };
     Module.callMain(['-v', rom, '-c', `${ROOT}/retroarch.cfg`]);
     $('shelfbtn').hidden = false;
     if (!corrupted) autoResume(`${gameId}:${name}`, `${name.replace(/\.[^.]+$/, '')}.state`).catch(() => { status.textContent = 'Error: could not resume'; });
@@ -4409,8 +4529,8 @@ $('rom').onchange = e => e.target.files[0] && start(e.target.files[0]);
 
 const note = t => { status.textContent = t; setTimeout(() => status.textContent = '', 1500); };
 $('menu').onclick = () => Module._cmd_toggle_menu();
-$('save').onclick = () => { manualAt = Date.now(); Module._cmd_save_state(); setTimeout(flush, 500); note('State saved'); };
-$('load').onclick = () => (manualAt = Date.now()) && Module._cmd_load_state();
+$('save').onclick = () => openSlots('save');
+$('load').onclick = () => openSlots('load');
 const root = document.documentElement;
 if (!root.requestFullscreen) $('full').hidden = true; // iPhone: use Add to Home Screen
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
@@ -4678,18 +4798,57 @@ async function cachedFetch(url) {
   if (!res) { res = await fetch(url); if (res.ok) await cache?.put(url, res.clone()).catch(() => {}); }
   return res;
 }
-/* Official game name for these bytes, or nothing if the database doesn't know them. */
-async function officialName(system, data) {
+/* What the ROM says about itself: its system, and the title stored inside it. */
+function readHeader(d) {
+  const text = (at, len) => String.fromCharCode(...d.subarray(at, at + len)).split('\0')[0].replace(/[^ -~]/g, '').replace(/\s+/g, ' ').trim();
+  const has = (at, s) => d.length >= at + s.length && [...s].every((c, i) => d[at + i] === c.charCodeAt(0));
+  const found = (type, title = '', max = 0) => ({ type, title, cut: max > 0 && title.length >= max - 1 });
+  if (has(0, 'NES\x1a')) return found('nes');
+  if (has(0, 'FDS\x1a') || has(1, '*NINTENDO-HVC*')) return found('fds');
+  if (has(0x104, '\xce\xed\x66\x66')) {
+    const color = d[0x143] & 0x80;
+    return found(color ? 'gbc' : 'gb', text(0x134, color ? 15 : 16), color ? 11 : 16);
+  }
+  if (has(4, '\x24\xff\xae\x51')) return found('gba', text(0xa0, 12), 12);
+  if (has(0x100, 'SEGA') || has(0x101, 'SEGA')) // overseas title, else the Japanese one
+    return found(has(0x100, 'SEGA 32X') ? '32x' : 'md', text(0x150, 48) || text(0x120, 48), 48);
+  for (const at of [0x7ff0, 0x3ff0, 0x1ff0]) if (has(at, 'TMR SEGA')) return found(d[at + 15] >> 4 >= 5 ? 'gg' : 'sms');
+  const copier = d.length % 1024 === 512 ? 512 : 0; // SNES: valid when checksum and its complement add up
+  for (const at of [0x7fc0, 0xffc0]) {
+    const h = copier + at;
+    if (d.length >= h + 32 && (d[h + 28] | d[h + 29] << 8) + (d[h + 30] | d[h + 31] << 8) === 0xffff) return found('sfc', text(h, 21), 21);
+  }
+}
+/* "Legend of Zelda, The (U) [!]" and "THE LEGEND OF ZELDA" both become "legendofzelda". */
+const plainTitle = s => s.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/_/g, ' ').toLowerCase()
+  .replace(/&/g, 'and').replace(/\bthe\b/g, ' ').replace(/[^a-z0-9]/g, '');
+/* The database name for a title. A title cut short by its header may match a beginning, if only one game fits. */
+function matchTitle(names, title, cut) {
+  const want = plainTitle(title);
+  if (want.length < 3) return;
+  let hits = names.filter(n => plainTitle(n) === want);
+  if (!hits.length && cut && want.length >= 8) {
+    hits = names.filter(n => plainTitle(n).startsWith(want));
+    if (new Set(hits.map(plainTitle)).size > 1) return;
+  }
+  const rank = n => (/\((Beta|Proto|Demo|Sample)/.test(n) ? 10 : 0) + (/\(USA/.test(n) ? 0 : /\(World/.test(n) ? 1 : /\(Europe/.test(n) ? 2 : 3);
+  return hits.sort((a, b) => rank(a) - rank(b) || a.length - b.length)[0];
+}
+/* Official game name: by exact checksum, then by filename, then by the title in the header. */
+async function officialName(system, data, plain, header) {
   const res = await cachedFetch(`${DATS}${encodeURIComponent(system)}.dat`);
   if (!res.ok) return;
   const dat = await res.text();
   const tries = [data];
   if (magic(data, 'NES\x1a')) tries.push(data.subarray(16));
+  if (data.length % 1024 === 512) tries.push(data.subarray(512)); // old SNES and Mega Drive dumps carry an extra header
   for (const bytes of tries) {
     const hit = dat.indexOf(` crc ${crc(bytes).toUpperCase()} `);
     if (hit < 0) continue;
     return dat.slice(dat.lastIndexOf('game (', hit), hit).match(/name "([^"]+)"/)?.[1];
   }
+  const names = [...dat.matchAll(/game \(\s*name "([^"]+)"/g)].map(m => m[1]);
+  return matchTitle(names, plain, false) || (header?.title && matchTitle(names, header.title, header.cut));
 }
 /* Returns a small picture, or null when there is none. Throws if offline, so it retries later. */
 async function boxArt(system, name) {
@@ -4710,12 +4869,14 @@ async function boxArt(system, name) {
   return null;
 }
 async function findArt(game) {
-  const system = SYSTEMS[game.ext];
-  if (!system) return;
   let data = new Uint8Array(await done((await libStore('roms')).get(game.id)));
   if (ext(game.file) === 'zip') data = (await unzip(data.buffer))[0].data;
-  const official = await officialName(system, data);
+  const header = readHeader(data);
+  // A .bin file says nothing about its system, so believe the header.
+  const system = SYSTEMS[game.ext === 'bin' && header ? header.type : game.ext];
+  if (!system) return;
   const plain = game.file.replace(/\.[^.]+$/, '');
+  const official = await officialName(system, data, plain, header);
   let art = null;
   for (const name of [...new Set([official, plain, `${plain} (USA)`])].filter(Boolean)) if ((art = await boxArt(system, name))) break;
   const fresh = await done((await libStore('games')).get(game.id));
@@ -4726,10 +4887,10 @@ async function addGame(file, id, type) {
   const data = await file.arrayBuffer();
   const old = await done((await libStore('games')).get(id));
   await done((await libStore('roms', 'readwrite')).put(data, id));
-  const game = { title: file.name.replace(/\.[^.]+$/, ''), ...old, id, file: file.name, ext: type, played: Date.now() };
+  const game = { title: file.name.replace(/\.[^.]+$/, ''), ...old, id, file: file.name, ext: type, played: Date.now(), ...shopMeta.get(file.name) };
   await done((await libStore('games', 'readwrite')).put(game));
   navigator.storage?.persist?.();
-  if (!game.art) await findArt(game).catch(() => {});
+  if (!game.art && !shopMeta.has(file.name)) await findArt(game).catch(() => {});
 }
 async function removeGame(id) {
   await done((await libStore('games', 'readwrite')).delete(id));
@@ -4776,10 +4937,15 @@ $('export').onclick = async () => {
       await flush().catch(() => {});
       const files = [];
       for (const path of await done((await store('readonly')).getAllKeys())) files.push([path, pack(await done((await store('readonly')).get(path)))]);
-      if (!files.length) return backupNote('No saves yet.');
-      backup = new File([JSON.stringify({ iosmulator: 1, files })], `IOSmulator saves ${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
+      const slots = [];
+      for (const key of await done((await slotStore()).getAllKeys())) {
+        const v = await done((await slotStore()).get(key));
+        slots.push([key, { path: v.path, time: v.time, data: pack(v.data), shot: v.shot ? pack(v.shot) : '' }]);
+      }
+      if (!files.length && !slots.length) return backupNote('No saves yet.');
+      backup = new File([JSON.stringify({ iosmulator: 1, files, slots })], `IOSmulator saves ${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' });
       $('export').textContent = 'Save the backup';
-      return backupNote(`${files.length} save files ready.`);
+      return backupNote(`${files.length} save files and ${slots.length} slots ready.`);
     }
     if (navigator.canShare?.({ files: [backup] })) await navigator.share({ files: [backup] });
     else {
@@ -4795,16 +4961,81 @@ $('import').onchange = async e => {
   if (!file) return;
   if (loaded) return backupNote('Tap Library first, then restore. A running game would overwrite the restored saves.');
   try {
-    const { iosmulator, files } = JSON.parse(await file.text());
+    const { iosmulator, files, slots = [] } = JSON.parse(await file.text());
     if (iosmulator !== 1) throw new Error();
     const entries = files.filter(([p]) => (p.startsWith(`${ROOT}/save/`) || p.startsWith(`${ROOT}/state/`)) && !p.includes('..'))
       .map(([p, v]) => [p, Uint8Array.from(atob(v), c => c.charCodeAt(0))]);
     const s = await store('readwrite');
     await Promise.all(entries.map(([p, v]) => done(s.put(v, p))));
+    const un = v => Uint8Array.from(atob(v), c => c.charCodeAt(0));
+    for (const [key, v] of slots) {
+      if (!v.path.startsWith(`${ROOT}/state/`) || v.path.includes('..')) continue;
+      const value = { path: v.path, time: v.time, data: un(v.data), shot: v.shot ? un(v.shot) : null };
+      await done((await slotStore('readwrite')).put(value, key));
+    }
     await done((await autoStore('readwrite')).clear()); // or resuming would undo the restore
-    backupNote(`Restored ${entries.length} save files.`);
+    backupNote(`Restored ${entries.length} save files and ${slots.length} slots.`);
   } catch { backupNote('That is not an IOSmulator backup file.'); }
 };
+
+/* Save slots: six per game, each with a picture and the time. */
+const slotDb = new Promise((ok, no) => {
+  const r = indexedDB.open('ra-slots', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('slots');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const slotStore = async (mode = 'readonly') => (await slotDb).transaction('slots', mode).objectStore('slots');
+const unsaved = new Map(); // corrupted runs keep their slots in memory only
+let slotGame = null, slotMode = 'save', slotBusy = false, slotUrls = [];
+const slotNote = t => $('slotnote').textContent = t;
+function closeSlots() { $('slots').hidden = true; Module._cmd_unpause(); }
+async function getSlot(key) { return corrupted ? unsaved.get(key) : done((await slotStore()).get(key)); }
+async function showSlots() {
+  const items = [];
+  for (let n = 1; n <= 6; n++) items.push({ name: `Slot ${n}`, key: `${slotGame.key}|${n}` });
+  for (const item of items) item.slot = await getSlot(item.key);
+  const quick = slotMode === 'load' && findFile(`${ROOT}/state`, slotGame.file);
+  if (quick) items.push({ name: 'Quick save', slot: { path: quick, data: Module.FS.readFile(quick) } });
+  slotUrls.forEach(URL.revokeObjectURL); slotUrls = [];
+  $('slotgrid').replaceChildren(...items.map(({ name, key, slot }) => {
+    const b = document.createElement('button'), label = document.createElement('span');
+    let picture = document.createElement('i');
+    if (slot?.shot) {
+      const url = URL.createObjectURL(new Blob([slot.shot], { type: 'image/png' })); slotUrls.push(url);
+      picture = Object.assign(document.createElement('img'), { src: url, alt: '' });
+    }
+    const when = slot?.time ? new Date(slot.time).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : slot ? 'Older save' : 'Empty';
+    label.textContent = `${name} · ${when}`;
+    b.append(picture, label);
+    b.disabled = slotMode === 'load' && !slot;
+    let armed = false;
+    b.onclick = async () => {
+      if (slotBusy) return;
+      if (slotMode === 'save' && slot && !armed) { armed = true; label.textContent = 'Tap again to replace'; return; }
+      slotBusy = true; manualAt = Date.now();
+      try {
+        if (slotMode === 'load') { closeSlots(); await applyState(slot); note('State loaded'); }
+        else {
+          const snap = await capture(slotGame.file);
+          if (!snap) throw new Error('No state');
+          const value = { ...snap, time: Date.now() };
+          if (corrupted) unsaved.set(key, value); else await done((await slotStore('readwrite')).put(value, key));
+          await showSlots(); slotNote(`Saved to ${name}.`);
+        }
+      } catch { slotNote('That did not work. Your other slots are unchanged.'); }
+      finally { slotBusy = false; }
+    };
+    return b;
+  }));
+}
+async function openSlots(mode) {
+  if (!slotGame) return;
+  slotMode = mode; slotNote('');
+  $('slottitle').textContent = mode === 'save' ? 'Save state' : 'Load state';
+  $('slots').hidden = false; Module._cmd_pause();
+  await showSlots().catch(() => slotNote('Save slots are not available in this browser.'));
+}
+$('slotclose').onclick = closeSlots;
 
 /* Auto-resume: its own snapshot, kept apart from the player's save state. */
 const autoDb = new Promise((ok, no) => {
@@ -4829,50 +5060,163 @@ function drive(until) {
   try { for (let i = 0; i < 90 && !until(i); i++) vrClock.run(performance.now()); }
   finally { if (!xr) vrClock.release(); }
 }
-const panelOpen = () => !$('settings').hidden || !$('modpanel').hidden;
-async function autoSave() {
-  if (!auto || !Module || Date.now() - manualAt < 2000) return;
-  const { key, file } = auto, state = `${ROOT}/state`;
-  const before = findFile(state, file), mine = before && readIf(before);
-  if (before) Module.FS.unlink(before);
-  let path, data, size = -1;
-  Module._cmd_pause();
+const panelOpen = () => !$('settings').hidden || !$('modpanel').hidden || !$('slots').hidden;
+/* Snapshot the game (state and picture) without touching the menu's own save state. */
+/* Saving and loading finish a few frames later, so give the emulator real time (nudging it if the screen is off). */
+async function settle(until) {
+  for (let i = 0; i < 60; i++) {
+    if (document.hidden && !xr) drive(n => n >= 1);
+    await new Promise(r => setTimeout(r, 50));
+    if (until(i)) return;
+  }
+}
+let queue = Promise.resolve(); // one snapshot job at a time
+const inTurn = job => (queue = queue.then(job, job));
+const capture = file => inTurn(() => snapshot(file));
+async function snapshot(file) {
+  const state = `${ROOT}/state`;
+  const old = [file, `${file}.png`].map(n => findFile(state, n)).filter(Boolean).map(p => [p, Module.FS.readFile(p)]);
+  for (const [p] of old) Module.FS.unlink(p);
+  let path, data, shot, sizes = '';
+  Module._cmd_unpause(); // the save only finishes while the emulator is running
   try {
     Module._cmd_save_state();
-    drive(() => {
+    await settle(i => {
       path = findFile(state, file);
-      const now = path ? Module.FS.stat(path).size : -1, settled = now > 0 && now === size;
-      size = now;
+      const png = findFile(state, `${file}.png`);
+      const a = path ? Module.FS.stat(path).size : 0, b = png ? Module.FS.stat(png).size : 0;
+      const settled = a > 0 && `${a},${b}` === sizes && (b > 0 || i > 20);
+      sizes = `${a},${b}`;
       return settled;
     });
     if (path) data = Module.FS.readFile(path);
-  } finally { // put the player's own state back exactly as it was
+    const png = findFile(state, `${file}.png`);
+    if (png) { shot = Module.FS.readFile(png); Module.FS.unlink(png); }
+  } finally {
     if (path) Module.FS.unlink(path);
-    if (mine) Module.FS.writeFile(before, mine);
-    if (!panelOpen() && !document.hidden) Module._cmd_unpause();
+    for (const [p, bytes] of old) Module.FS.writeFile(p, bytes);
+    if (panelOpen() || document.hidden) Module._cmd_pause();
   }
-  if (data?.length) await done((await autoStore('readwrite')).put({ path, data }, key));
+  return data?.length ? { path, data, shot } : null;
+}
+const applyState = slot => inTurn(() => restoreState(slot));
+async function restoreState({ path, data }) {
+  const mine = readIf(path);
+  Module.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+  Module.FS.writeFile(path, data);
+  Module._cmd_unpause();
+  Module._cmd_load_state();
+  await settle(i => i >= 12);
+  if (panelOpen() || document.hidden) Module._cmd_pause();
+  if (mine) Module.FS.writeFile(path, mine); else Module.FS.unlink(path);
+}
+async function autoSave() {
+  if (!auto || !Module || Date.now() - manualAt < 2000) return;
+  const { key, file } = auto, snap = await capture(file);
+  if (snap) await done((await autoStore('readwrite')).put({ path: snap.path, data: snap.data }, key));
 }
 async function autoResume(key, file) {
   const last = prefs.resume === '1' ? await done((await autoStore()).get(key)).catch(() => null) : null;
   await new Promise(r => setTimeout(r, 1500)); // let the game finish starting
   if (last) {
-    const mine = readIf(last.path);
-    Module.FS.mkdirTree(last.path.slice(0, last.path.lastIndexOf('/')));
-    Module.FS.writeFile(last.path, last.data);
-    Module._cmd_load_state();
-    drive(i => i >= 30);
-    if (mine) Module.FS.writeFile(last.path, mine); else Module.FS.unlink(last.path);
+    await applyState(last);
     note('Resumed where you left off');
   }
   auto = { key, file };
 }
 setInterval(() => { if (!document.hidden && !panelOpen()) autoSave().catch(() => {}); }, 15000);
 
+/* Homebrew Store: lists roms/<folder>/ (icon.png, data.json and one ROM). */
+let shop = null, shopTab = 'new', shopCat = null;
+const shopMeta = new Map(); // title and icon for games opened from the store
+const urlOf = path => path.split('/').map(encodeURIComponent).join('/');
+/* GitHub Pages can't list folders, so ask GitHub for the repository's file list. */
+async function repoFiles() {
+  const user = location.hostname.match(/^(.+)\.github\.io$/i)?.[1];
+  if (!user) throw new Error('This store only works on your github.io address.');
+  const first = location.pathname.split('/')[1];
+  const repos = [...(first && !first.includes('.') ? [first] : []), `${user}.github.io`];
+  for (const repo of repos) for (const branch of ['HEAD', 'gh-pages']) {
+    const res = await fetch(`https://api.github.com/repos/${user}/${repo}/git/trees/${branch}?recursive=1`);
+    if (res.status === 403 || res.status === 429) throw new Error('GitHub is busy. Try again in an hour.');
+    if (!res.ok) continue;
+    const paths = (await res.json()).tree.filter(f => f.type === 'blob').map(f => f.path);
+    if (paths.some(p => /(^|\/)roms\/[^/]+\//.test(p))) return paths;
+  }
+  throw new Error('No games found. Check the roms folder and that the repository is public.');
+}
+async function loadShop() {
+  const folders = new Map();
+  for (const p of await repoFiles()) {
+    const hit = p.match(/^(?:docs\/)?roms\/([^/]+)\/([^/]+)$/);
+    if (hit) folders.set(hit[1], [...(folders.get(hit[1]) || []), hit[2]]);
+  }
+  const games = await Promise.all([...folders].map(async ([folder, files]) => {
+    const rom = files.find(f => CORES[ext(f)] || ext(f) === 'zip');
+    if (!rom) return;
+    const base = `roms/${urlOf(folder)}/`;
+    const info = files.includes('data.json') ? await fetch(`${base}data.json`, { cache: 'no-cache' }).then(r => r.json()).catch(() => ({})) : {};
+    return { ...info, folder, title: String(info.title || folder), rom: base + urlOf(rom), type: ext(rom), icon: files.includes('icon.png') ? `${base}icon.png` : '' };
+  }));
+  return games.filter(Boolean);
+}
+const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const shopIcon = g => g.icon ? make('img', { src: g.icon, alt: '' }) : make('i', { className: 'blank' });
+async function getGame(g, button) {
+  if (loaded) return;
+  button.disabled = true; $('shopnote').textContent = `Downloading ${g.title}…`;
+  try {
+    const res = await fetch(g.rom);
+    if (!res.ok) throw new Error();
+    const file = new File([await res.arrayBuffer()], `${g.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || g.folder}.${g.type}`); // saves are named after the data.json title
+    const art = g.icon ? await fetch(g.icon).then(r => r.ok ? r.blob() : null).catch(() => null) : null;
+    shopMeta.set(file.name, { title: g.title, ...(art && { art }) });
+    $('store').hidden = true; start(file);
+  } catch { $('shopnote').textContent = 'Download failed. Try again.'; button.disabled = false; }
+}
+function drawShop() {
+  if (!shop) return;
+  const q = $('shopfind').value.trim().toLowerCase();
+  $('shopseg').hidden = shopTab === 'cats' || shopTab === 'find';
+  $('shopfind').hidden = shopTab !== 'find';
+  for (const b of $('store').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === (shopTab === 'hot' ? 'new' : shopTab));
+  for (const b of $('shopseg').children) b.classList.toggle('on', b.dataset.seg === shopTab);
+  const row = (icon, small, title, side, action) => {
+    const b = make('button', { className: 'row' }, icon, make('span', {}, make('small', { textContent: small }), make('b', { textContent: title })), make('em', { textContent: `${side}  ›` }));
+    b.onclick = () => action(b);
+    return make('li', {}, b);
+  };
+  const cat = g => String(g.category || 'Other');
+  let list = [...shop].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.title.localeCompare(b.title));
+  if (shopTab === 'hot') list = list.filter(g => g.hot);
+  if (shopTab === 'find') list = list.filter(g => `${g.title} ${g.developer || ''}`.toLowerCase().includes(q));
+  if (shopTab === 'cats' && shopCat) list = list.filter(g => cat(g) === shopCat);
+  const rows = shopTab === 'cats' && !shopCat
+    ? [...new Set(shop.map(cat))].sort().map(c => row(make('i', { className: 'blank' }), '', c, shop.filter(g => cat(g) === c).length, () => { shopCat = c; drawShop(); }))
+    : list.map(g => row(shopIcon(g), g.developer || '', g.title, 'FREE', b => getGame(g, b)));
+  const banners = shopTab === 'new' ? shop.filter(g => g.featured).slice(0, 2).map(g => {
+    const b = make('button', {}, shopIcon(g), make('b', { textContent: g.title }));
+    b.onclick = () => getGame(g, b);
+    return b;
+  }) : [];
+  $('banners').replaceChildren(...banners);
+  $('shoplist').replaceChildren(...rows);
+  $('shopnote').textContent = rows.length ? '' : 'Nothing here yet.';
+}
+$('storebtn').onclick = async () => {
+  $('store').hidden = false;
+  if (shop) return drawShop();
+  $('shopnote').textContent = 'Loading…';
+  try { shop = await loadShop(); drawShop(); } catch (e) { $('shopnote').textContent = e.message; }
+};
+$('shopclose').onclick = () => $('store').hidden = true;
+$('shopfind').oninput = drawShop;
+for (const b of $('store').querySelectorAll('[data-tab],[data-seg]')) b.onclick = () => { shopTab = b.dataset.tab || b.dataset.seg; shopCat = null; drawShop(); };
+
 /* No pinch zoom, double-tap zoom, double-click highlight. */
 const block = e => e.preventDefault();
 for (const t of ['gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(t, block, { passive: false });
-document.addEventListener('touchmove', e => e.target.closest('#settings, #modpanel, #shelf') || e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => e.target.closest('#settings, #modpanel, #slots, #shelf, #store') || e.preventDefault(), { passive: false });
 document.addEventListener('wheel', e => e.ctrlKey && e.preventDefault(), { passive: false });
 for (const el of [pad, canvas]) el.addEventListener('touchend', block, { passive: false });
 </script>
