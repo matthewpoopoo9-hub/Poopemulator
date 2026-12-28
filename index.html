@@ -4013,6 +4013,11 @@ body.has-games #storebtn{left:8px;top:auto;bottom:6px;translate:none}
 #store nav button.on{color:#fff;background:#fff2}
 #store nav svg{display:block;width:26px;height:26px;margin:0 auto 1px;fill:currentColor}
 #store nav button.on svg{color:#59b0ff}
+#ask{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#0006}
+#ask>div{display:flex;flex-direction:column;gap:8px;width:min(280px,86%);box-sizing:border-box;padding:14px;border:2px solid #dfe6f2;border-radius:12px;text-align:center;color:#fff;text-shadow:0 -1px 0 #0009;background:linear-gradient(#5a7099ee,#2c4270f2 30%,#14264cf5);box-shadow:0 6px 20px #000a;font-family:Helvetica,Arial,sans-serif}
+#ask h3{margin:0;font-size:17px}#ask p{margin:0 0 4px;font-size:14px;font-weight:400}
+#ask button{flex:none;margin:0;padding:10px;border:1px solid #0a1630;border-radius:8px;color:#fff;font:700 16px Helvetica,Arial,sans-serif;text-shadow:0 -1px 0 #0009;background:linear-gradient(#8496ba,#566c98 49%,#40588a 51%,#4f6697);box-shadow:inset 0 1px 0 #fff6}
+#ask,#ask *{touch-action:manipulation}
 </style>
 <div id="store" hidden role="dialog" aria-label="Homebrew Store">
   <header><button id="shopclose">Close</button><div id="shopseg"><button data-seg="new">New</button><button data-seg="hot">What’s Hot</button></div></header>
@@ -4463,6 +4468,37 @@ $('bios').onchange = async e => {
   } catch { $('biosnote').textContent = 'BIOS not saved in this browser.'; }
 };
 
+/* Pressing a game you have played: continue, or reset after a second check. */
+const choices = new Map(); // file name -> 'continue' | 'reset'
+function popup(title, text, buttons) {
+  return new Promise(ok => {
+    const make = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
+    const back = document.createElement('div'), box = document.createElement('div');
+    back.id = 'ask'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', title);
+    box.append(make('h3', title), make('p', text), ...buttons.map(([label, value]) => {
+      const button = make('button', label);
+      button.onclick = () => { back.remove(); ok(value); };
+      return button;
+    }));
+    back.append(box); document.body.append(back);
+  });
+}
+async function askPlay(title) {
+  if ($('ask')) return null;
+  const choice = await popup(title, 'Continue where you left off, or reset the game?', [['Continue', 'continue'], ['Reset', 'reset'], ['Cancel', null]]);
+  if (choice !== 'reset') return choice;
+  return popup('Are you sure?', 'The game restarts from the beginning and your resume point is erased. In-game saves and save states are kept.', [['Cancel', null], ['Reset', 'reset']]);
+}
+/* false when the player backs out; asks only if this file is already in the library */
+async function chooseFor(name, title) {
+  const games = await done((await libStore('games')).getAll()).catch(() => []);
+  choices.delete(name);
+  if (!games.some(g => g.file === name)) return true;
+  const choice = await askPlay(title);
+  if (choice) choices.set(name, choice);
+  return !!choice;
+}
+
 /* Boot */
 async function start(file) {
   core = await coreFor(file);
@@ -4533,7 +4569,7 @@ async function start(file) {
     slotGame = { key: `${gameId}:${name}`, file: `${name.replace(/\.[^.]+$/, '')}.state` };
     Module.callMain(['-v', rom, '-c', `${ROOT}/retroarch.cfg`]);
     $('shelfbtn').hidden = false;
-    if (!corrupted) autoResume(`${gameId}:${name}`, `${name.replace(/\.[^.]+$/, '')}.state`).catch(() => { status.textContent = 'Error: could not resume'; });
+    if (!corrupted) autoResume(`${gameId}:${name}`, `${name.replace(/\.[^.]+$/, '')}.state`, choices.get(file.name)).catch(() => { status.textContent = 'Error: could not resume'; });
     addGame(file, gameId, type).catch(() => note('No room to keep this game in the library'));
     romName = file.name.replace(/\.[^.]+$/, '');
     for (const id of ['menu', 'save', 'load', 'rec', 'mods', 'vr']) $(id).disabled = false;
@@ -4958,7 +4994,9 @@ async function showShelf() {
     play.onclick = async () => {
       if (loaded) return;
       const data = await done((await libStore('roms')).get(g.id));
-      if (data) start(new File([data], g.file)); else status.textContent = 'That game is no longer stored. Choose the file again.';
+      const choice = data && await askPlay(g.title);
+      if (data && !choice) return;
+      if (data) { choices.set(g.file, choice); start(new File([data], g.file)); } else status.textContent = 'That game is no longer stored. Choose the file again.';
     };
     const del = Object.assign(document.createElement('button'), { className: 'del', textContent: '✕', ariaLabel: `Remove ${g.title}` });
     del.onclick = async () => {
@@ -5159,8 +5197,10 @@ async function autoSave() {
   const { key, file } = auto, snap = await capture(file);
   if (snap) await done((await autoStore('readwrite')).put({ path: snap.path, data: snap.data }, key));
 }
-async function autoResume(key, file) {
-  const last = prefs.resume === '1' ? await done((await autoStore()).get(key)).catch(() => null) : null;
+async function autoResume(key, file, choice) {
+  if (choice === 'reset') await done((await autoStore('readwrite')).delete(key)).catch(() => {});
+  const wanted = choice ? choice === 'continue' : prefs.resume === '1';
+  const last = wanted ? await done((await autoStore()).get(key)).catch(() => null) : null;
   await new Promise(r => setTimeout(r, 1500)); // let the game finish starting
   if (last) {
     await applyState(last);
@@ -5240,6 +5280,31 @@ async function loadMods(paths) {
   }));
   return list.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));
 }
+/* Is this the game the mod was made for? Judged by the ROM header. Undefined when it can't be told. */
+function fits(mod, data) {
+  const header = readHeader(data), serial = String.fromCharCode(...data.subarray(0x180, 0x18e));
+  if (mod.serial) return serial.startsWith(mod.serial);
+  if (!mod.game || !header?.title) return;
+  const rev = String(mod.game).match(/rev ?(\d\d)/i)?.[1];
+  return plainTitle(header.title) === plainTitle(String(mod.game).replace(/rev ?\d+/i, '')) && (!rev || serial.endsWith(`-${rev}`));
+}
+async function firstRom(name, data) {
+  return ext(name).toLowerCase() === 'zip' ? (await unzip(data.buffer))[0] : { name, data };
+}
+/* Look through the library for each mod's original game, so nobody has to pick it again. */
+async function scanLibrary() {
+  for (const mod of shopMods) mod.base = null;
+  const made = new Set(shopMods.map(m => m.title));
+  const games = (await done((await libStore('games')).getAll())).sort((a, b) => b.played - a.played);
+  for (const g of games) {
+    if (made.has(g.title) || shopMods.every(m => m.base)) continue;
+    try {
+      const stored = await done((await libStore('roms')).get(g.id));
+      const { data } = await firstRom(g.file, new Uint8Array(await new Blob([stored]).arrayBuffer()));
+      for (const mod of shopMods) if (!mod.base && fits(mod, data)) mod.base = { id: g.id, file: g.file };
+    } catch (e) { console.warn(e); }
+  }
+}
 async function playMod(mod, rom) {
   $('shopnote').textContent = `Patching ${mod.title}…`;
   try {
@@ -5249,16 +5314,22 @@ async function playMod(mod, rom) {
     const patch = parsePatch(new Uint8Array(await res.arrayBuffer()));
     if (!patch) throw new Error('That patch format is not recognised.');
     let name = rom.name, data = new Uint8Array(await rom.arrayBuffer());
-    if (ext(name).toLowerCase() === 'zip') ({ name, data } = (await unzip(data.buffer))[0]);
+    ({ name, data } = await firstRom(name, data));
+    if (fits(mod, data) === false) throw new Error(`that isn’t ${mod.game || 'the right game'}.`);
     const type = ext(name).toLowerCase() === 'md' ? 'gen' : ext(name).toLowerCase();
     const title = mod.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || mod.folder;
     const file = new File([patch.apply(data)], `${title}.${type}`);
     shopMeta.set(file.name, { title: mod.title, ...(mod.art && { art: mod.art }) });
+    if (!await chooseFor(file.name, mod.title)) { $('shopnote').textContent = ''; return; }
     $('store').hidden = true; start(file);
   } catch (e) { $('shopnote').textContent = `Couldn’t patch: ${e.message}`; }
 }
-function pickRom(mod) {
+async function pickRom(mod) {
   if (loaded) return;
+  if (mod.base) {
+    const data = await done((await libStore('roms')).get(mod.base.id));
+    if (data) return playMod(mod, new File([data], mod.base.file));
+  }
   $('modrom').onchange = e => { const rom = e.target.files[0]; e.target.value = ''; if (rom) playMod(mod, rom); };
   $('shopnote').textContent = `Choose your own copy of ${mod.game || 'the original game'}.`;
   $('modrom').click();
@@ -5296,6 +5367,7 @@ async function getGame(g, button) {
     if (!res.ok) throw new Error();
     const file = new File([await res.arrayBuffer()], `${g.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || g.folder}.${g.type}`); // saves are named after the data.json title
     shopMeta.set(file.name, { title: g.title, ...(g.art && { art: g.art }) });
+    if (!await chooseFor(file.name, g.title)) { $('shopnote').textContent = ''; button.disabled = false; return; }
     $('store').hidden = true; start(file);
   } catch { $('shopnote').textContent = 'Download failed. Try again.'; button.disabled = false; }
 }
@@ -5319,7 +5391,7 @@ function drawShop() {
   const rows = shopTab === 'cats' && !shopCat
     ? [...new Set(shop.map(cat))].sort().map(c => row(make('i', { className: 'blank' }), '', c, shop.filter(g => cat(g) === c).length, () => { shopCat = c; drawShop(); }))
     : list.map(g => row(shopIcon(g), g.developer || '', g.title, 'FREE', b => getGame(g, b)));
-  if (shopTab === 'mods') rows.splice(0, rows.length, ...shopMods.map(m => row(shopIcon(m), m.developer || m.game || '', m.title, 'PATCH', () => pickRom(m))));
+  if (shopTab === 'mods') rows.splice(0, rows.length, ...shopMods.map(m => row(shopIcon(m), m.developer || m.game || '', m.title, m.base ? 'PLAY' : 'PATCH', () => pickRom(m))));
   const banners = shopTab === 'new' ? shop.filter(g => g.featured).slice(0, 2).map(g => {
     const b = make('button', {}, shopIcon(g), make('b', { textContent: g.title }));
     b.onclick = () => getGame(g, b);
@@ -5349,9 +5421,8 @@ function launchStore() {
 }
 $('storebtn').onclick = async () => {
   launchStore();
-  if (shop) return drawShop();
   $('shopnote').textContent = 'Loading…';
-  try { shop = await loadShop(); drawShop(); } catch (e) { $('shopnote').textContent = e.message; }
+  try { shop ||= await loadShop(); await scanLibrary().catch(() => {}); drawShop(); } catch (e) { $('shopnote').textContent = e.message; }
 };
 $('shopclose').onclick = () => $('store').hidden = true;
 $('shopfind').oninput = drawShop;
