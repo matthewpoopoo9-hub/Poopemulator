@@ -3990,7 +3990,8 @@ body.has-games #storebtn{left:8px;top:auto;bottom:6px;translate:none}
 #store #shopseg button:first-child{border-radius:6px 0 0 6px;border-right:0}
 #store #shopseg button:last-child{border-radius:0 6px 6px 0}
 #store header button.on{background:linear-gradient(#6d84a8,#48628c 50%,#3d5884 51%,#4a6793);box-shadow:inset 0 1px 4px #0007}
-#shopbody{flex:1;overflow:auto;touch-action:pan-y}
+#store,#store *{touch-action:pan-y}
+#shopbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
 #shopfind{display:block;box-sizing:border-box;width:100%;padding:9px 12px;border:0;border-bottom:1px solid #666;font-size:16px;background:#fff}
 #banners{display:flex;gap:10px;padding:0 10px;border-bottom:1px solid #777}
 #banners:empty{display:none}
