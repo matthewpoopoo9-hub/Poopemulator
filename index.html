@@ -224,6 +224,8 @@ body.has-games #shelf{background:var(--plank) local,repeating-linear-gradient(93
   <div id="amount" hidden><label>Bytes to corrupt: <output id="count"></output><input id="bytes" type="range" min="1" max="100"></label></div>
   <p>Corrupts a copy when a game loads. Your ROM file and real saves are left alone.</p>
   <div><button id="export">Back up saves</button></div>
+  <label>Choose Sega CD BIOS<input id="bios" type="file"></label>
+  <p id="biosnote" role="status"></p>
   <label>Restore saves from a backup<input id="import" type="file"></label>
   <p id="backupnote" role="status"></p>
   </div>
@@ -4021,7 +4023,7 @@ let core;
 const CORES = { nes: 'fceumm', fds: 'fceumm', unf: 'fceumm', unif: 'fceumm',
   md: 'genesis_plus_gx_wide', gen: 'genesis_plus_gx_wide', smd: 'genesis_plus_gx_wide', bin: 'genesis_plus_gx_wide',
   sfc: 'snes9x', smc: 'snes9x', gb: 'gambatte', gbc: 'gambatte', gba: 'mgba', vb: 'mednafen_vb',
-  sms: 'genesis_plus_gx_wide', gg: 'genesis_plus_gx_wide', sg: 'genesis_plus_gx_wide', '32x': 'picodrive', mgw: 'gw' };
+  sms: 'genesis_plus_gx_wide', gg: 'genesis_plus_gx_wide', sg: 'genesis_plus_gx_wide', chd: 'genesis_plus_gx_wide', '32x': 'picodrive', mgw: 'gw' };
 /* Public libretro web builds (third party), fetched once from a pinned release and cached. */
 const REMOTE = 'https://raw.githubusercontent.com/arianrhodsandlot/retroarch-emscripten-build/v1.22.2/retroarch/';
 async function unzip(buf) {
@@ -4439,6 +4441,27 @@ function corrupt(data) {
   return data;
 }
 
+/* Sega CD BIOS: supplied by the player, kept only in this browser, never in save backups. */
+const biosDb = new Promise((ok, no) => {
+  const r = indexedDB.open('ra-bios', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('bios');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const biosStore = async (mode = 'readonly') => (await biosDb).transaction('bios', mode).objectStore('bios');
+$('bios').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const data = new Uint8Array(await file.arrayBuffer());
+  // a Sega CD BIOS is 128 KB, says SEGA at 0x100 and names its region at 0x1F0
+  if (data.length !== 131072 || String.fromCharCode(...data.subarray(0x100, 0x104)) !== 'SEGA') return $('biosnote').textContent = 'That is not a Sega CD BIOS file.';
+  const letter = String.fromCharCode(data[0x1f0]), region = 'JUE'.includes(letter) ? letter : 'U';
+  try {
+    await done((await biosStore('readwrite')).put(data, `bios_CD_${region}.bin`));
+    $('biosnote').textContent = `${{ U: 'US', E: 'European', J: 'Japanese' }[region]} BIOS saved.`;
+  } catch { $('biosnote').textContent = 'BIOS not saved in this browser.'; }
+};
+
 /* Boot */
 async function start(file) {
   core = await coreFor(file);
@@ -4447,9 +4470,16 @@ async function start(file) {
     if (header) { file = new File([file], `${file.name}.${header.type}`); core = await coreFor(file); }
   }
   if (!core) { status.textContent = 'That file type is not supported.'; return; }
+  let inside = file.name;
+  if (ext(inside) === 'zip') { const head = new DataView(await file.slice(0, 30).arrayBuffer()); inside = await file.slice(30, 30 + head.getUint16(26, true)).text(); }
+  const disc = ext(inside) === 'chd';
+  if (disc && !await biosStore().then(st => done(st.count())).catch(() => 0)) {
+    status.textContent = 'That game needs a Sega CD BIOS. Add yours in Settings, then choose the game again.';
+    return;
+  }
   const builtIn = !!window.FACTORIES[core];
   const overlay = core === 'fceumm' || core === 'genesis_plus_gx_wide'; // others use the page's own pad
-  corrupted = glitch.on;
+  corrupted = glitch.on && !disc; // random bytes would only break a disc
   if (core === 'genesis_plus_gx_wide' || core === 'picodrive') genesisPad();
   $('open').hidden = true; $('storebtn').hidden = true; $('about').hidden = true; $('shelf').hidden = true; document.body.classList.remove('has-games'); status.textContent = 'Loading…';
   try {
@@ -4460,7 +4490,8 @@ async function start(file) {
     } else ({ factory, wasmBinary } = await download(core));
     Module = await factory({ wasmBinary, canvas, noInitialRun: true, print: console.log, printErr: console.log });
     const FS = Module.FS;
-    for (const d of ['save', 'state', 'content']) FS.mkdirTree(`${ROOT}/${d}`);
+    for (const d of ['save', 'state', 'content', 'system']) FS.mkdirTree(`${ROOT}/${d}`);
+    if (disc) for (const name of await done((await biosStore()).getAllKeys())) FS.writeFile(`${ROOT}/system/${name}`, await done((await biosStore()).get(name)));
     if (!corrupted) await restore().catch(() => { status.textContent = 'Saves will not be kept in this browser.'; });
     for (const [path, data] of await loadAssets()) {
       FS.mkdirTree(`${ROOT}/assets/${path}`.replace(/\/[^/]*$/, ''));
@@ -4491,7 +4522,7 @@ async function start(file) {
       menu_driver: 'glui', savestate_thumbnail_enable: true, video_gpu_screenshot: false, audio_driver: 'rwebaudio', menu_ignore_missing_assets: true, rgui_show_start_screen: false, assets_directory: `${ROOT}/assets`,
       input_overlay_enable: overlay, input_overlay_hide_in_menu: true, input_overlay_opacity: 0.7, input_overlay_auto_rotate: true, input_overlay_auto_scale: true,
       input_overlay: `${ROOT}/assets/overlay/${core === 'fceumm' ? 'nes' : 'genesis'}.cfg`, 
-      savefile_directory: `${ROOT}/save`, savestate_directory: `${ROOT}/state`,
+      system_directory: `${ROOT}/system`, savefile_directory: `${ROOT}/save`, savestate_directory: `${ROOT}/state`,
       pause_nonactive: false,
       global_core_options: true, core_options_path: `${ROOT}/core.opt`,
       audio_latency: prefs.perf === '1' ? 160 : 96, video_smooth: false, rewind_enable: prefs.rew === '1', rewind_granularity: 2, fastforward_ratio: prefs.speed,
@@ -4801,7 +4832,7 @@ const SYSTEMS = { nes: 'Nintendo - Nintendo Entertainment System', unf: 'Nintend
   fds: 'Nintendo - Family Computer Disk System', sfc: 'Nintendo - Super Nintendo Entertainment System', smc: 'Nintendo - Super Nintendo Entertainment System',
   gb: 'Nintendo - Game Boy', gbc: 'Nintendo - Game Boy Color', gba: 'Nintendo - Game Boy Advance', vb: 'Nintendo - Virtual Boy',
   md: 'Sega - Mega Drive - Genesis', gen: 'Sega - Mega Drive - Genesis', smd: 'Sega - Mega Drive - Genesis', bin: 'Sega - Mega Drive - Genesis',
-  sms: 'Sega - Master System - Mark III', gg: 'Sega - Game Gear', sg: 'Sega - SG-1000', '32x': 'Sega - 32X', mgw: 'Handheld Electronic Game' };
+  sms: 'Sega - Master System - Mark III', gg: 'Sega - Game Gear', sg: 'Sega - SG-1000', '32x': 'Sega - 32X', chd: 'Sega - Mega-CD - Sega CD', mgw: 'Handheld Electronic Game' };
 const DATS = 'https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/';
 const ART = 'https://raw.githubusercontent.com/libretro-thumbnails/';
 async function cachedFetch(url) {
@@ -5143,6 +5174,7 @@ let shop = null, shopTab = 'new', shopCat = null;
 const shopMeta = new Map(); // title and icon for games opened from the store
 const urlOf = path => path.split('/').map(encodeURIComponent).join('/');
 /* GitHub Pages can't list folders, so ask GitHub for the repository's file list. */
+let rawBase = ''; // the repository's untouched files, for anything Pages won't serve
 async function repoFiles() {
   const user = location.hostname.match(/^(.+)\.github\.io$/i)?.[1];
   if (!user) throw new Error('This store only works on your github.io address.');
@@ -5153,7 +5185,10 @@ async function repoFiles() {
     if (res.status === 403 || res.status === 429) throw new Error('GitHub is busy. Try again in an hour.');
     if (!res.ok) continue;
     const paths = (await res.json()).tree.filter(f => f.type === 'blob').map(f => f.path);
-    if (paths.some(p => /(^|\/)roms\/[^/]+\//.test(p))) return paths;
+    if (paths.some(p => /(^|\/)roms\/[^/]+\//.test(p))) {
+      rawBase = `https://raw.githubusercontent.com/${user}/${repo}/${branch}/`;
+      return paths;
+    }
   }
   throw new Error('No games found. Check the roms folder and that the repository is public.');
 }
@@ -5185,8 +5220,10 @@ async function toPng(path, type) {
 }
 async function loadShop() {
   const folders = new Map();
+  let docs = '';
   for (const p of await repoFiles()) {
     const hit = p.match(/^(?:docs\/)?roms\/([^/]+)\/([^/]+)$/);
+    if (hit && p.startsWith('docs/')) docs = 'docs/';
     if (hit) folders.set(hit[1], [...(folders.get(hit[1]) || []), hit[2]]);
   }
   const games = await Promise.all([...folders].map(async ([folder, files]) => {
@@ -5196,7 +5233,7 @@ async function loadShop() {
     const info = files.includes('data.json') ? await fetch(`${base}data.json`, { cache: 'no-cache' }).then(r => r.json()).catch(() => ({})) : {};
     const icon = Object.keys(ICON_TYPES).map(t => files.find(f => f.toLowerCase() === `icon.${t}`)).find(Boolean);
     const art = icon ? await toPng(base + urlOf(icon), ext(icon)).catch(() => null) : null;
-    return { ...info, folder, art, title: String(info.title || folder), rom: base + urlOf(rom), type: ext(rom), icon: art ? URL.createObjectURL(art) : '' };
+    return { ...info, folder, art, title: String(info.title || folder), rom: base + urlOf(rom), raw: rawBase && rawBase + docs + base + urlOf(rom), type: ext(rom), icon: art ? URL.createObjectURL(art) : '' };
   }));
   return games.filter(Boolean);
 }
@@ -5206,7 +5243,9 @@ async function getGame(g, button) {
   if (loaded) return;
   button.disabled = true; $('shopnote').textContent = `Downloading ${g.title}…`;
   try {
-    const res = await fetch(g.rom);
+    // Pages turns .md files into web pages, so take those straight from the repository
+    let res = g.type.toLowerCase() === 'md' && g.raw ? null : await fetch(g.rom);
+    if (!res?.ok && g.raw) res = await fetch(g.raw);
     if (!res.ok) throw new Error();
     const file = new File([await res.arrayBuffer()], `${g.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || g.folder}.${g.type}`); // saves are named after the data.json title
     shopMeta.set(file.name, { title: g.title, ...(g.art && { art: g.art }) });
