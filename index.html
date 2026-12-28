@@ -4948,6 +4948,31 @@ async function boxArt(system, name) {
   }
   return null;
 }
+/* Store games without an icon: look the box art up by title, without downloading the ROM. */
+async function storeArt() {
+  for (const g of shop.filter(g => !g.art)) {
+    const type = g.type.toLowerCase(), system = SYSTEMS[type === 'bin' ? 'md' : type];
+    if (!system) continue;
+    try {
+      const res = await cachedFetch(`${DATS}${encodeURIComponent(system)}.dat`);
+      const names = res.ok ? [...(await res.text()).matchAll(/game \(\s*name "([^"]+)"/g)].map(m => m[1]) : [];
+      for (const name of new Set([matchTitle(names, g.title, false), g.title, `${g.title} (USA)`].filter(Boolean)))
+        if ((g.art = await boxArt(system, name))) break;
+      if (g.art) { g.icon = URL.createObjectURL(g.art); drawShop(); }
+    } catch (e) { console.warn(e); } // offline: tried again next time
+  }
+}
+/* Library games still without a picture get one more look on each visit. */
+const looked = new Set();
+async function fillArt(games) {
+  let found = false;
+  for (const g of games.filter(g => !g.art && !looked.has(g.id))) {
+    looked.add(g.id);
+    await findArt(g).catch(() => {});
+    found ||= !!(await done((await libStore('games')).get(g.id)))?.art;
+  }
+  if (found) showShelf();
+}
 async function findArt(game) {
   let data = new Uint8Array(await done((await libStore('roms')).get(game.id)));
   if (ext(game.file) === 'zip') data = (await unzip(data.buffer))[0].data;
@@ -4961,7 +4986,7 @@ async function findArt(game) {
   for (const name of [...new Set([official, plain, `${plain} (USA)`])].filter(Boolean)) if ((art = await boxArt(system, name))) break;
   const fresh = await done((await libStore('games')).get(game.id));
   if (!fresh) return; // removed while we were looking
-  await done((await libStore('games', 'readwrite')).put({ ...fresh, art, title: official || fresh.title }));
+  await done((await libStore('games', 'readwrite')).put({ ...fresh, art, title: fresh.fromStore ? fresh.title : official || fresh.title }));
 }
 async function addGame(file, id, type) {
   const data = await file.arrayBuffer();
@@ -4970,7 +4995,7 @@ async function addGame(file, id, type) {
   const game = { title: file.name.replace(/\.[^.]+$/, ''), ...old, id, file: file.name, ext: type, played: Date.now(), ...shopMeta.get(file.name) };
   await done((await libStore('games', 'readwrite')).put(game));
   navigator.storage?.persist?.();
-  if (!game.art && !shopMeta.has(file.name)) await findArt(game).catch(() => {});
+  if (!game.art) await findArt(game).catch(() => {});
 }
 async function removeGame(id) {
   await done((await libStore('games', 'readwrite')).delete(id));
@@ -4984,6 +5009,7 @@ new MutationObserver(() => status.classList.toggle('sad', /^(Error|The game did 
 async function showShelf() {
   const games = (await done((await libStore('games')).getAll())).sort((a, b) => b.played - a.played);
   if (Module || loaded) return;
+  fillArt(games).catch(() => {});
   artUrls.forEach(URL.revokeObjectURL); artUrls = [];
   document.body.classList.toggle('has-games', games.length > 0);
   $('shelf').replaceChildren(...games.map(g => {
@@ -5305,24 +5331,27 @@ async function scanLibrary() {
     } catch (e) { console.warn(e); }
   }
 }
+/* A store mod joins the original game's mod list. It never becomes a game of its own. */
 async function playMod(mod, rom) {
-  $('shopnote').textContent = `Patching ${mod.title}…`;
+  $('shopnote').textContent = `Adding ${mod.title}…`;
   try {
     let res = await fetch(mod.patch);
     if (!res.ok) res = await fetch(mod.raw);
-    if (!res.ok) throw new Error('The patch did not download.');
-    const patch = parsePatch(new Uint8Array(await res.arrayBuffer()));
-    if (!patch) throw new Error('That patch format is not recognised.');
-    let name = rom.name, data = new Uint8Array(await rom.arrayBuffer());
-    ({ name, data } = await firstRom(name, data));
+    if (!res.ok) throw new Error('the patch did not download.');
+    const bytes = new Uint8Array(await res.arrayBuffer()), patch = parsePatch(bytes);
+    if (!patch) throw new Error('that patch format is not recognised.');
+    const { data } = await firstRom(rom.name, new Uint8Array(await rom.arrayBuffer()));
     if (fits(mod, data) === false) throw new Error(`that isn’t ${mod.game || 'the right game'}.`);
-    const type = ext(name).toLowerCase() === 'md' ? 'gen' : ext(name).toLowerCase();
-    const title = mod.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || mod.folder;
-    const file = new File([patch.apply(data)], `${title}.${type}`);
-    shopMeta.set(file.name, { title: mod.title, ...(mod.art && { art: mod.art }) });
-    if (!await chooseFor(file.name, mod.title)) { $('shopnote').textContent = ''; return; }
-    $('store').hidden = true; start(file);
-  } catch (e) { $('shopnote').textContent = `Couldn’t patch: ${e.message}`; }
+    patch.apply(data.slice()); // fails here, before saving, if the patch doesn't fit
+    const game = `${crc(data)}-${data.length}`, id = `${game}:${crc(bytes)}`;
+    const name = mod.title + mod.patch.slice(mod.patch.lastIndexOf('.'));
+    const list = (await done((await modStore('mods')).getAll())).filter(m => m.game === game);
+    const old = list.filter(m => m.id === id || m.name === name); // an updated patch replaces the older one
+    for (const m of old) await done((await modStore('mods', 'readwrite')).delete(m.id));
+    await saveMod({ id, game, name, data: bytes, on: true, order: old[0]?.order ?? Math.max(0, ...list.map(m => m.order)) + 1 });
+    if (!await chooseFor(rom.name, rom.name.replace(/\.[^.]+$/, ''))) { $('shopnote').textContent = `${mod.title} is in the game’s mod list.`; return; }
+    $('store').hidden = true; start(rom);
+  } catch (e) { $('shopnote').textContent = `Couldn’t add the mod: ${e.message}`; }
 }
 async function pickRom(mod) {
   if (loaded) return;
@@ -5366,7 +5395,7 @@ async function getGame(g, button) {
     if (!res?.ok && g.raw) res = await fetch(g.raw);
     if (!res.ok) throw new Error();
     const file = new File([await res.arrayBuffer()], `${g.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || g.folder}.${g.type}`); // saves are named after the data.json title
-    shopMeta.set(file.name, { title: g.title, ...(g.art && { art: g.art }) });
+    shopMeta.set(file.name, { title: g.title, fromStore: true, ...(g.art && { art: g.art }) });
     if (!await chooseFor(file.name, g.title)) { $('shopnote').textContent = ''; button.disabled = false; return; }
     $('store').hidden = true; start(file);
   } catch { $('shopnote').textContent = 'Download failed. Try again.'; button.disabled = false; }
@@ -5391,7 +5420,7 @@ function drawShop() {
   const rows = shopTab === 'cats' && !shopCat
     ? [...new Set(shop.map(cat))].sort().map(c => row(make('i', { className: 'blank' }), '', c, shop.filter(g => cat(g) === c).length, () => { shopCat = c; drawShop(); }))
     : list.map(g => row(shopIcon(g), g.developer || '', g.title, 'FREE', b => getGame(g, b)));
-  if (shopTab === 'mods') rows.splice(0, rows.length, ...shopMods.map(m => row(shopIcon(m), m.developer || m.game || '', m.title, m.base ? 'PLAY' : 'PATCH', () => pickRom(m))));
+  if (shopTab === 'mods') rows.splice(0, rows.length, ...shopMods.map(m => row(shopIcon(m), m.developer || m.game || '', m.title, 'ADD', () => pickRom(m))));
   const banners = shopTab === 'new' ? shop.filter(g => g.featured).slice(0, 2).map(g => {
     const b = make('button', {}, shopIcon(g), make('b', { textContent: g.title }));
     b.onclick = () => getGame(g, b);
@@ -5422,7 +5451,7 @@ function launchStore() {
 $('storebtn').onclick = async () => {
   launchStore();
   $('shopnote').textContent = 'Loading…';
-  try { shop ||= await loadShop(); await scanLibrary().catch(() => {}); drawShop(); } catch (e) { $('shopnote').textContent = e.message; }
+  try { shop ||= await loadShop(); await scanLibrary().catch(() => {}); drawShop(); storeArt(); } catch (e) { $('shopnote').textContent = e.message; }
 };
 $('shopclose').onclick = () => $('store').hidden = true;
 $('shopfind').oninput = drawShop;
