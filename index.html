@@ -4016,8 +4016,8 @@ body.has-games #storebtn{left:8px;top:auto;bottom:6px;translate:none}
 </style>
 <div id="store" hidden role="dialog" aria-label="Homebrew Store">
   <header><button id="shopclose">Close</button><div id="shopseg"><button data-seg="new">New</button><button data-seg="hot">What’s Hot</button></div></header>
-  <div id="shopbody"><input id="shopfind" type="search" placeholder="Search homebrew" hidden><div id="banners"></div><ul id="shoplist"></ul><p id="shopnote" role="status"></p></div>
-  <nav><button data-tab="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7h7l-5.500 4.500 2 7.500-6.500-4.500-6.500 4.500 2-7.500L2 9h7z"/></svg>Featured</button><button data-tab="cats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Categories</button><button data-tab="find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 105 12l5 5 2-2-5-5A7 7 0 0010 3zm0 3a4 4 0 110 8 4 4 0 010-8z"/></svg>Search</button></nav>
+  <div id="shopbody"><input id="shopfind" type="search" placeholder="Search homebrew" hidden><div id="banners"></div><ul id="shoplist"></ul><p id="shopnote" role="status"></p><input id="modrom" type="file" hidden></div>
+  <nav><button data-tab="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7h7l-5.500 4.500 2 7.500-6.500-4.500-6.500 4.500 2-7.500L2 9h7z"/></svg>Featured</button><button data-tab="cats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Categories</button><button data-tab="mods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L14 6a5 5 0 016-3l-3 3 1 3 3 1 3-3a5 5 0 01-7 6L8 22z" transform="translate(-1 -1)"/></svg>Mods</button><button data-tab="find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 105 12l5 5 2-2-5-5A7 7 0 0010 3zm0 3a4 4 0 110 8 4 4 0 010-8z"/></svg>Search</button></nav>
 </div>
 <script type="module">
 let core;
@@ -5186,7 +5186,7 @@ async function repoFiles() {
     if (res.status === 403 || res.status === 429) throw new Error('GitHub is busy. Try again in an hour.');
     if (!res.ok) continue;
     const paths = (await res.json()).tree.filter(f => f.type === 'blob').map(f => f.path);
-    if (paths.some(p => /(^|\/)roms\/[^/]+\//.test(p))) {
+    if (paths.some(p => /(^|\/)(roms|mods)\/[^/]+\//.test(p))) {
       rawBase = `https://raw.githubusercontent.com/${user}/${repo}/${branch}/`;
       return paths;
     }
@@ -5219,10 +5219,56 @@ async function toPng(path, type) {
     return await new Promise(ok => canvas.toBlob(ok, 'image/png'));
   } finally { URL.revokeObjectURL(url); }
 }
+/* Mods: mods/<folder>/ holds one patch, plus data.json and an icon. Players supply their own ROM. */
+let shopMods = [];
+const PATCH = /\.(ips|ips32|ebp|bps|ups|aps|ppf|xdelta|vcdiff|delta|rup|mod)$/i;
+async function loadMods(paths) {
+  const folders = new Map();
+  for (const p of paths) {
+    const hit = p.match(/^(docs\/)?mods\/([^/]+)\/([^/]+)$/);
+    if (hit) folders.set(hit[2], { docs: hit[1] || '', files: [...(folders.get(hit[2])?.files || []), hit[3]] });
+  }
+  const list = await Promise.all([...folders].map(async ([folder, { docs, files }]) => {
+    const patch = files.find(f => PATCH.test(f));
+    if (!patch) return;
+    const base = `mods/${urlOf(folder)}/`;
+    const info = files.includes('data.json') ? await fetch(`${base}data.json`, { cache: 'no-cache' }).then(r => r.json()).catch(() => ({})) : {};
+    const icon = Object.keys(ICON_TYPES).map(t => files.find(f => f.toLowerCase() === `icon.${t}`)).find(Boolean);
+    const art = icon ? await toPng(base + urlOf(icon), ext(icon).toLowerCase()).catch(() => null) : null;
+    return { ...info, folder, art, title: String(info.title || folder), icon: art ? URL.createObjectURL(art) : '',
+      patch: base + urlOf(patch), raw: rawBase + docs + base + urlOf(patch) };
+  }));
+  return list.filter(Boolean).sort((a, b) => a.title.localeCompare(b.title));
+}
+async function playMod(mod, rom) {
+  $('shopnote').textContent = `Patching ${mod.title}…`;
+  try {
+    let res = await fetch(mod.patch);
+    if (!res.ok) res = await fetch(mod.raw);
+    if (!res.ok) throw new Error('The patch did not download.');
+    const patch = parsePatch(new Uint8Array(await res.arrayBuffer()));
+    if (!patch) throw new Error('That patch format is not recognised.');
+    let name = rom.name, data = new Uint8Array(await rom.arrayBuffer());
+    if (ext(name).toLowerCase() === 'zip') ({ name, data } = (await unzip(data.buffer))[0]);
+    const type = ext(name).toLowerCase() === 'md' ? 'gen' : ext(name).toLowerCase();
+    const title = mod.title.replace(/[\/\\:*?"<>|\x00-\x1f]/g, '').trim() || mod.folder;
+    const file = new File([patch.apply(data)], `${title}.${type}`);
+    shopMeta.set(file.name, { title: mod.title, ...(mod.art && { art: mod.art }) });
+    $('store').hidden = true; start(file);
+  } catch (e) { $('shopnote').textContent = `Couldn’t patch: ${e.message}`; }
+}
+function pickRom(mod) {
+  if (loaded) return;
+  $('modrom').onchange = e => { const rom = e.target.files[0]; e.target.value = ''; if (rom) playMod(mod, rom); };
+  $('shopnote').textContent = `Choose your own copy of ${mod.game || 'the original game'}.`;
+  $('modrom').click();
+}
 async function loadShop() {
   const folders = new Map();
   let docs = '';
-  for (const p of await repoFiles()) {
+  const paths = await repoFiles();
+  shopMods = await loadMods(paths);
+  for (const p of paths) {
     const hit = p.match(/^(?:docs\/)?roms\/([^/]+)\/([^/]+)$/);
     if (hit && p.startsWith('docs/')) docs = 'docs/';
     if (hit) folders.set(hit[1], [...(folders.get(hit[1]) || []), hit[2]]);
@@ -5256,7 +5302,7 @@ async function getGame(g, button) {
 function drawShop() {
   if (!shop) return;
   const q = $('shopfind').value.trim().toLowerCase();
-  $('shopseg').hidden = shopTab === 'cats' || shopTab === 'find';
+  $('shopseg').hidden = ['cats', 'find', 'mods'].includes(shopTab);
   $('shopfind').hidden = shopTab !== 'find';
   for (const b of $('store').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === (shopTab === 'hot' ? 'new' : shopTab));
   for (const b of $('shopseg').children) b.classList.toggle('on', b.dataset.seg === shopTab);
@@ -5273,6 +5319,7 @@ function drawShop() {
   const rows = shopTab === 'cats' && !shopCat
     ? [...new Set(shop.map(cat))].sort().map(c => row(make('i', { className: 'blank' }), '', c, shop.filter(g => cat(g) === c).length, () => { shopCat = c; drawShop(); }))
     : list.map(g => row(shopIcon(g), g.developer || '', g.title, 'FREE', b => getGame(g, b)));
+  if (shopTab === 'mods') rows.splice(0, rows.length, ...shopMods.map(m => row(shopIcon(m), m.developer || m.game || '', m.title, 'PATCH', () => pickRom(m))));
   const banners = shopTab === 'new' ? shop.filter(g => g.featured).slice(0, 2).map(g => {
     const b = make('button', {}, shopIcon(g), make('b', { textContent: g.title }));
     b.onclick = () => getGame(g, b);
