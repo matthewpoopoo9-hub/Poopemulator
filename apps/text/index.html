@@ -1,75 +1,180 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Texts</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font:700 16px Helvetica,Arial,sans-serif;background:repeating-linear-gradient(90deg,#c5ccd4 0 5px,#cbd2d8 5px 7px) fixed;color:#000}
-header{padding:12px;text-align:center;font-size:20px;color:#fff;text-shadow:0 -1px 0 #0008;background:linear-gradient(#b7c4d5,#8fa2bc 50%,#8094b0 51%,#6d83a3)}
-main{display:flex;flex-direction:column;gap:10px;padding:12px}
-p{margin:0;padding:12px;border:1px solid #a6abb1;border-radius:10px;background:#f7f7f7}
-input{padding:12px;border:1px solid #888;border-radius:10px;font:inherit}
-button{padding:12px;border:1px solid #1d3f7a;border-radius:9px;font:inherit;color:#fff;text-shadow:0 -1px 0 #0008;background:linear-gradient(#6f9be8,#3f72d0 49%,#2a5fc0 51%,#3b74d6)}
-img{max-width:100%;border-radius:10px}
-p.bubble{align-self:flex-end;max-width:80%;overflow-wrap:anywhere;border-radius:18px;background:linear-gradient(#d8f7a8,#a9e05a)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;align-items:center;justify-content:center;background:#000;font:16px "Helvetica Neue",Helvetica,"Nimbus Sans",Arial,sans-serif;color:#000}
+#phone{display:flex;flex-direction:column;width:100%;height:100%;height:100dvh;background:#dbe2ed;overflow:hidden}
+@media (min-width:500px) and (min-height:520px){#phone{width:320px;height:480px}}
+#status{display:flex;justify-content:space-between;align-items:center;height:20px;padding:0 6px;font-weight:700;font-size:13px;background:linear-gradient(#f4f5f7,#a9adb4);border-bottom:1px solid #555}
+#status span{flex:1}
+#status b{flex:1;text-align:center}
+#status i{flex:1;display:flex;justify-content:flex-end}
+#status i::after{content:"";width:20px;height:9px;border:1px solid #000;background:#000;box-shadow:inset 0 0 0 1px #fff}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;height:44px;padding:0 6px;color:#fff;text-shadow:0 -1px 0 #0007;background:linear-gradient(#b4c1d3,#8a9db9 50%,#7f93b1 51%,#6d83a5);border-bottom:1px solid #2d3642}
+#title{font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.nav{justify-self:end;height:30px;padding:0 10px;font:700 12px inherit;font-family:inherit;color:#fff;text-shadow:0 -1px 0 #0007;border:1px solid #3d4f6b;border-radius:5px;background:linear-gradient(#90a4c4,#5f7aa4 50%,#4f6c99 51%,#4a6796);box-shadow:0 1px 0 #fff5}
+#back{justify-self:start;position:relative;margin-left:9px;border-left:0;border-radius:0 5px 5px 0;white-space:nowrap;padding:0 7px 0 2px}
+#back::before{content:"";position:absolute;left:-10px;top:-1px;width:10px;height:30px;background:inherit;clip-path:polygon(100% 0,0 50%,100% 100%)}
+#to{display:flex;align-items:center;gap:6px;padding:0 10px;background:#fff;border-bottom:1px solid #a9b0bb;color:#777}
+#to input{flex:1;min-width:0;height:34px;border:0;outline:0;font:inherit}
+#tools{display:flex;gap:8px;padding:8px 8px 0}
+#tools span{flex:1;padding:8px;text-align:center;font-weight:700;font-size:14px;color:#3b4d6e;background:linear-gradient(#fff,#e6e9ee);border:1px solid #98a1b0;border-radius:9px}
+main{flex:1;overflow-y:auto;display:flex;flex-direction:column;padding:8px 6px}
+time{align-self:center;margin:4px 0 8px;font-size:12px;font-weight:700;color:#6d7480;text-shadow:0 1px 0 #fff}
+p{margin-bottom:8px;overflow-wrap:anywhere}
+.bubble{position:relative;align-self:flex-end;max-width:78%;margin-right:8px;padding:6px 13px 7px;line-height:20px;white-space:pre-wrap;border:1px solid #6a9f45;border-radius:16px;background:linear-gradient(#b9e676,#a6dd55 40%,#b9ea6e 70%,#d0f690);box-shadow:0 1px 2px #0004}
+.bubble::before{content:"";position:absolute;top:1px;left:5px;right:5px;height:13px;border-radius:12px 12px 8px 8px;background:linear-gradient(#fffc,#fff1)}
+.bubble::after{content:"";position:absolute;right:-7px;bottom:-1px;width:16px;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M9 1C9 8 11 11.500 15.500 13.500C10 14 5 13.500 2 11.500Z' fill='%23d0f690'/%3E%3Cpath d='M9 1C9 8 11 11.500 15.500 13.500C10 14 5 13.800 1 12.500' fill='none' stroke='%236a9f45'/%3E%3C/svg%3E")}
+footer{display:flex;gap:6px;align-items:center;padding:7px 6px;background:linear-gradient(#e9ebee,#b4b9c1);border-top:1px solid #7b8089}
+footer input{flex:1;min-width:0;height:30px;padding:0 12px;font:inherit;outline:0;border:1px solid #888e98;border-radius:15px;background:#fff;box-shadow:inset 0 2px 3px #0003}
+footer button{height:30px;padding:0 14px;font:700 14px "Helvetica Neue",Helvetica,"Nimbus Sans",Arial,sans-serif;color:#fff;text-shadow:0 -1px 0 #0007;border:1px solid #3f7d23;border-radius:15px;background:linear-gradient(#a5d877,#69b33c 50%,#55a52a 51%,#68b83a)}
+footer button:disabled{border-color:#8d929b;background:linear-gradient(#d4d7dc,#b1b6be 50%,#a5abb4 51%,#adb2bb)}
+[hidden]{display:none!important}
+h1{grid-column:2}
+#actions{grid-column:3;justify-self:end}
+#back{grid-column:1;grid-row:1}
+form#login{display:flex;flex-direction:column;gap:10px;padding:20px}
+#login input{height:40px;padding:0 10px;font:inherit;border:1px solid #98a1b0;border-radius:9px}
+#login button,#login .nav{height:40px;font-size:15px;justify-self:stretch}
+#error{color:#a00;font-size:14px;text-align:center}
+#mine{text-align:center;font-size:13px;color:#4b5566;padding:8px}
+.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #c5c9d0;background:#fff;padding:8px 12px;font:inherit}
+.row b{display:block}
+.row span{display:block;color:#777;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main.list{padding:0}
+.bubble.in{align-self:flex-start;margin:0 0 8px 8px;background:linear-gradient(#e4e4e6,#d6d6da 40%,#e3e3e7 70%,#f4f4f6);border-color:#999}
+.bubble.in::after{left:-7px;right:auto;transform:scaleX(-1);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M9 1C9 8 11 11.500 15.500 13.500C10 14 5 13.500 2 11.500Z' fill='%23f2f2f4'/%3E%3Cpath d='M9 1C9 8 11 11.500 15.500 13.500C10 14 5 13.800 1 12.500' fill='none' stroke='%23999'/%3E%3C/svg%3E")}
 </style>
-<header id="title">App</header>
+<div id="phone">
+<div id="status"><span>Carrier</span><b id="clock"></b><i></i></div>
+<header><button class="nav" id="back" type="button"></button><h1 id="title"></h1><span id="actions"><button class="nav" id="action" type="button"></button></span></header>
+<div id="mine"></div>
+<form id="login">
+<input id="username" placeholder="Username" autocomplete="username" autocapitalize="none" pattern="[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores" required>
+<input id="password" type="password" placeholder="Password (6 or more characters)" autocomplete="current-password" minlength="6" required>
+<button class="nav">Log in</button>
+<button class="nav" type="button" id="signup">Create account</button>
+<div id="error"></div>
+</form>
+<div id="to">To: <input id="number" type="tel" placeholder="555 123 4567"></div>
 <main id="screen"></main>
+<footer id="bar"><input id="msg" maxlength="1000" autocomplete="off"><button id="send" type="button">Send</button></footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-/* The engine: runs app.txt. You don't need to edit this file. */
-const vars = {}, saved = new Set(), store = 'script:' + location.pathname;
-let memory = {};
-try { memory = JSON.parse(localStorage.getItem(store)) || {}; } catch {}
-const fill = s => s.replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? '');
+const SUPABASE_URL = 'https://mieyunljeivhnwsqgrvu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_iTTvTJQcMbPGq3GHl6XrOg_GsWTt5CG';
+
+const $ = id => document.getElementById(id);
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
-function parse(source) {
-  const root = [], stack = [root];
-  source.split('\n').forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) return;
-    const [, word, rest = ''] = line.match(/^(\S+)\s*(.*)$/);
-    if (word === 'end') { if (stack.length === 1) throw new Error(`Line ${i + 1}: extra "end"`); return stack.pop(); }
-    const step = { word, rest, line: i + 1, body: [] };
-    if (!['title', 'text', 'image', 'button', 'input', 'set', 'add', 'save', 'alert', 'if', 'append', 'list', 'clear'].includes(word)) throw new Error(`Line ${i + 1}: I don't know "${word}"`);
-    stack.at(-1).push(step);
-    if (word === 'button' || word === 'if') stack.push(step.body);
-  });
-  if (stack.length > 1) throw new Error('A "button" or "if" is missing its "end"');
-  return root;
-}
-let program;
-function run(steps, screen) {
-  for (const { word, rest, body } of steps) {
-    const [name, ...more] = rest.split(' '), value = more.join(' ');
-    if (word === 'title') document.getElementById('title').textContent = fill(rest);
-    if (word === 'text') screen?.append(make('p', { textContent: fill(rest) }));
-    if (word === 'image') screen?.append(make('img', { src: fill(rest), alt: '' }));
-    if (word === 'button') screen?.append(make('button', { textContent: fill(rest), onclick: () => { run(body); draw(); } }));
-    if (word === 'input') screen?.append(make('input', { placeholder: value, value: vars[name] ?? '', oninput: e => { vars[name] = e.target.value; keep(); } }));
-    // set, add and save change things; while drawing, set only supplies a starting value
-    if (word === 'set' && (!screen || !(name in vars))) vars[name] = fill(value);
-    if (word === 'add' && !screen) vars[name] = Number(vars[name] || 0) + Number(fill(value));
-    if (word === 'save') { if (!saved.has(rest) && rest in memory) vars[rest] = memory[rest]; saved.add(rest); }
-    // append, list and clear work with a list of messages
-    if (word === 'append' && !screen) { const line = fill(value).trim(); if (line) vars[name] = [...(Array.isArray(vars[name]) ? vars[name] : []), line]; }
-    if (word === 'list' && Array.isArray(vars[name])) for (const line of vars[name]) screen?.append(make('p', { textContent: line, className: 'bubble' }));
-    if (word === 'clear' && !screen) delete vars[name], saved.has(name) && delete memory[name];
-    if (word === 'alert' && !screen) alert(fill(rest));
-    if (word === 'if') {
-      const [, key, test, other = ''] = rest.match(/^(\w+)\s+(is|not)\s*(.*)$/) || [];
-      if (key && (String(vars[key] ?? '') === fill(other)) === (test === 'is')) run(body, screen);
+const pretty = n => n.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
+const clockTime = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+let db, me = null, messages = [], view = 'login', peer = '', channel;
+
+const other = m => m.sender === me ? m.recipient : m.sender;
+
+function render() {
+  const thread = view === 'thread', list = view === 'list', fresh = view === 'new';
+  $('title').textContent = thread ? pretty(peer) : fresh ? 'New Message' : list ? 'Messages' : 'Texts';
+  $('title').style.fontSize = thread ? '15px' : '';
+  $('back').hidden = !(thread || fresh);
+  $('back').textContent = 'Messages';
+  $('action').hidden = view === 'login' || thread || fresh;
+  $('action').textContent = 'New';
+  $('login').hidden = view !== 'login';
+  $('mine').hidden = !list;
+  $('mine').textContent = me ? 'Your number: ' + pretty(me) + '  (tap to log out)' : '';
+  $('to').style.display = fresh ? '' : 'none';
+  $('bar').hidden = !(thread || fresh);
+  $('screen').hidden = view === 'login';
+  $('screen').className = list ? 'list' : '';
+  $('screen').replaceChildren();
+  if (list) {
+    const latest = new Map();
+    for (const m of messages) latest.set(other(m), m);
+    for (const [number, m] of [...latest].reverse()) {
+      const row = make('button', { className: 'row', onclick: () => open(number) });
+      row.append(make('b', { textContent: pretty(number) }), make('span', { textContent: m.body }));
+      $('screen').append(row);
     }
+    if (!latest.size) $('screen').append(make('p', { textContent: 'No messages yet. Tap New to send one.', style: 'padding:20px;text-align:center' }));
   }
-  keep();
+  if (thread) {
+    let last = 0;
+    for (const m of messages.filter(m => other(m) === peer)) {
+      const at = new Date(m.created_at);
+      if (at - last > 900000) $('screen').append(make('time', { textContent: at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + '  ' + clockTime(at) }));
+      last = at;
+      $('screen').append(make('p', { textContent: m.body, className: m.sender === me ? 'bubble' : 'bubble in' }));
+    }
+    $('screen').scrollTop = $('screen').scrollHeight;
+  }
 }
-function keep() {
-  for (const n of saved) memory[n] = vars[n];
-  try { localStorage.setItem(store, JSON.stringify(memory)); } catch {}
+
+function open(number) { peer = number; view = 'thread'; render(); }
+
+async function load() {
+  const { data, error } = await db.from('messages').select('*').order('id', { ascending: false }).limit(1000);
+  if (error) return alert(error.message);
+  messages = data.reverse();
+  render();
 }
-function draw() {
-  const screen = document.getElementById('screen');
-  screen.replaceChildren();
-  run(program, screen);
+
+async function start(session) {
+  if (!session) {
+    if (channel) db.removeChannel(channel);
+    channel = me = null; messages = []; view = 'login';
+    return render();
+  }
+  if (me) return;
+  const { data, error } = await db.from('profiles').select('number').eq('id', session.user.id).single();
+  if (error) return $('error').textContent = error.message;
+  me = data.number; view = 'list';
+  channel = db.channel('inbox')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, load)
+    .subscribe(status => status === 'SUBSCRIBED' && load());
+  await load();
 }
-fetch('app.txt', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('app.txt is missing'); return r.text(); })
-  .then(source => { program = parse(source); draw(); })
-  .catch(e => document.getElementById('screen').replaceChildren(make('p', { textContent: e.message })));
+
+async function auth(method) {
+  if (!$('login').reportValidity()) return;
+  $('error').textContent = '';
+  const { data, error } = await db.auth[method]({ email: $('username').value.toLowerCase() + '@users.noreply.github.com', password: $('password').value });
+  if (error) $('error').textContent = /already registered/i.test(error.message) ? 'That username is taken.' : /invalid login/i.test(error.message) ? 'Wrong username or password.' : error.message;
+  else if (!data.session) $('error').textContent = 'Turn off Confirm email in Supabase, then use a new username.';
+}
+
+async function send() {
+  const body = $('msg').value.trim();
+  const to = view === 'new' ? $('number').value.replace(/\D/g, '') : peer;
+  if (!body || $('send').disabled) return;
+  if (to.length !== 10) return alert('Enter a 10 digit number.');
+  $('send').disabled = true;
+  const { error } = await db.from('messages').insert({ sender: me, recipient: to, body });
+  $('send').disabled = false;
+  if (error) return alert(error.code === '23503' ? 'No one has that number.' : error.message);
+  $('msg').value = '';
+  peer = to; view = 'thread';
+  await load();
+  $('msg').focus();
+}
+
+$('login').onsubmit = e => { e.preventDefault(); auth('signInWithPassword'); };
+$('signup').onclick = () => auth('signUp');
+$('send').onclick = send;
+$('msg').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
+$('back').onclick = () => { view = 'list'; render(); };
+$('action').onclick = () => { view = 'new'; $('number').value = $('msg').value = ''; render(); };
+$('mine').onclick = () => db.auth.signOut();
+const tick = () => $('clock').textContent = clockTime(new Date());
+tick();
+setInterval(tick, 10000);
+render();
+if (SUPABASE_URL.startsWith('PASTE') || !window.supabase) $('error').textContent = 'Setup needed: add your Supabase URL and key to index.html.';
+else {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  db.auth.onAuthStateChange((_, session) => setTimeout(() => start(session)));
+}
 </script>
