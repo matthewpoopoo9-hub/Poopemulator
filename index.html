@@ -414,15 +414,13 @@ async function check() {
 }
 setInterval(check, 5000);
 
-let userId;
 async function start(session) {
   if (!session) {
     if (channel) db.removeChannel(channel);
     channel = me = null; messages = []; view = 'login';
     return render();
   }
-  if (me) { if (session.user.id !== userId) location.reload(); return; }
-  userId = session.user.id;
+  if (me) return;
   const { data, error } = await db.from('profiles').select('number, name, real_name, avatar_url').eq('id', session.user.id).single();
   if (error) return $('error').textContent = error.message;
   me = data.number; myName = data.name || ''; myRealName = data.real_name || ''; myAvatar = data.avatar_url || ''; view = myName ? 'list' : 'setup';
@@ -452,7 +450,7 @@ async function send() {
   $('send').disabled = true;
   const { error } = await db.from('messages').insert({ sender: me, body, ...insert });
   $('send').disabled = false;
-  if (error) return alert(error.message.startsWith('blocked_word') ? 'That message contains a blocked word.' : error.code === '42501' ? 'Send refused: ' + error.message : error.code === '23503' ? 'No one has that number.' : error.message);
+  if (error) return alert(error.message.startsWith('blocked_word') ? 'That message contains a blocked word.' : error.code === '42501' ? 'You cannot send messages. You may be muted or banned.' : error.code === '23503' ? 'No one has that number.' : error.message);
   $('msg').value = '';
   peer = view === 'new' ? { number: insert.recipient } : peer; view = 'thread';
   await load();
@@ -479,18 +477,16 @@ $('file').onchange = async () => {
   const form = new FormData();
   form.append('file', file);
   form.append('upload_preset', UPLOAD_PRESET);
-  const to = view === 'new' ? $('number').value.replace(/\D/g, '') : peer.number;
-  const target = view !== 'new' && peer.group ? { group_id: peer.group.id } : { recipient: to };
-  if (target.recipient !== undefined && target.recipient.length !== 10) return alert('Enter a 10 digit number.');
+  const to = view === 'new' ? $('number').value.replace(/\D/g, '') : peer;
+  if (to.length !== 10) return alert('Enter a 10 digit number.');
   $('attach').disabled = true;
   try {
     const response = await fetch('https://api.cloudinary.com/v1_1/' + CLOUD_NAME + '/auto/upload', { method: 'POST', body: form });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error.message);
-    const { error } = await db.from('messages').insert({ sender: me, body: result.secure_url, ...target });
+    const { error } = await db.from('messages').insert({ sender: me, recipient: to, body: result.secure_url });
     if (error) throw error;
-    if (view === 'new') peer = { number: to };
-    view = 'thread';
+    peer = to; view = 'thread';
     await load();
   } catch (error) { alert(error.message); }
   $('attach').disabled = false;
