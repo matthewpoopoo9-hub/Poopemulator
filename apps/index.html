@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:700 16px Helvetica,Arial,sans-serif;background:repeating-linear-gradient(90deg,#c5ccd4 0 5px,#cbd2d8 5px 7px) fixed;color:#000}
+header{padding:12px;text-align:center;font-size:20px;color:#fff;text-shadow:0 -1px 0 #0008;background:linear-gradient(#b7c4d5,#8fa2bc 50%,#8094b0 51%,#6d83a3)}
+main{display:flex;flex-direction:column;gap:10px;padding:12px}
+p{margin:0;padding:12px;border:1px solid #a6abb1;border-radius:10px;background:#f7f7f7}
+input{padding:12px;border:1px solid #888;border-radius:10px;font:inherit}
+button{padding:12px;border:1px solid #1d3f7a;border-radius:9px;font:inherit;color:#fff;text-shadow:0 -1px 0 #0008;background:linear-gradient(#6f9be8,#3f72d0 49%,#2a5fc0 51%,#3b74d6)}
+img{max-width:100%;border-radius:10px}
+p.bubble{align-self:flex-end;max-width:80%;overflow-wrap:anywhere;border-radius:18px;background:linear-gradient(#d8f7a8,#a9e05a)}
+</style>
+<header id="title">App</header>
+<main id="screen"></main>
+<script>
+/* The engine: runs app.txt. You don't need to edit this file. */
+const vars = {}, saved = new Set(), store = 'script:' + location.pathname;
+let memory = {};
+try { memory = JSON.parse(localStorage.getItem(store)) || {}; } catch {}
+const fill = s => s.replace(/\{(\w+)\}/g, (_, n) => vars[n] ?? '');
+const make = (tag, props) => Object.assign(document.createElement(tag), props);
+function parse(source) {
+  const root = [], stack = [root];
+  source.split('\n').forEach((raw, i) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const [, word, rest = ''] = line.match(/^(\S+)\s*(.*)$/);
+    if (word === 'end') { if (stack.length === 1) throw new Error(`Line ${i + 1}: extra "end"`); return stack.pop(); }
+    const step = { word, rest, line: i + 1, body: [] };
+    if (!['title', 'text', 'image', 'button', 'input', 'set', 'add', 'save', 'alert', 'if', 'append', 'list', 'clear'].includes(word)) throw new Error(`Line ${i + 1}: I don't know "${word}"`);
+    stack.at(-1).push(step);
+    if (word === 'button' || word === 'if') stack.push(step.body);
+  });
+  if (stack.length > 1) throw new Error('A "button" or "if" is missing its "end"');
+  return root;
+}
+let program;
+function run(steps, screen) {
+  for (const { word, rest, body } of steps) {
+    const [name, ...more] = rest.split(' '), value = more.join(' ');
+    if (word === 'title') document.getElementById('title').textContent = fill(rest);
+    if (word === 'text') screen?.append(make('p', { textContent: fill(rest) }));
+    if (word === 'image') screen?.append(make('img', { src: fill(rest), alt: '' }));
+    if (word === 'button') screen?.append(make('button', { textContent: fill(rest), onclick: () => { run(body); draw(); } }));
+    if (word === 'input') screen?.append(make('input', { placeholder: value, value: vars[name] ?? '', oninput: e => { vars[name] = e.target.value; keep(); } }));
+    // set, add and save change things; while drawing, set only supplies a starting value
+    if (word === 'set' && (!screen || !(name in vars))) vars[name] = fill(value);
+    if (word === 'add' && !screen) vars[name] = Number(vars[name] || 0) + Number(fill(value));
+    if (word === 'save') { if (!saved.has(rest) && rest in memory) vars[rest] = memory[rest]; saved.add(rest); }
+    // append, list and clear work with a list of messages
+    if (word === 'append' && !screen) { const line = fill(value).trim(); if (line) vars[name] = [...(Array.isArray(vars[name]) ? vars[name] : []), line]; }
+    if (word === 'list' && Array.isArray(vars[name])) for (const line of vars[name]) screen?.append(make('p', { textContent: line, className: 'bubble' }));
+    if (word === 'clear' && !screen) delete vars[name], saved.has(name) && delete memory[name];
+    if (word === 'alert' && !screen) alert(fill(rest));
+    if (word === 'if') {
+      const [, key, test, other = ''] = rest.match(/^(\w+)\s+(is|not)\s*(.*)$/) || [];
+      if (key && (String(vars[key] ?? '') === fill(other)) === (test === 'is')) run(body, screen);
+    }
+  }
+  keep();
+}
+function keep() {
+  for (const n of saved) memory[n] = vars[n];
+  try { localStorage.setItem(store, JSON.stringify(memory)); } catch {}
+}
+function draw() {
+  const screen = document.getElementById('screen');
+  screen.replaceChildren();
+  run(program, screen);
+}
+fetch('app.txt', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('app.txt is missing'); return r.text(); })
+  .then(source => { program = parse(source); draw(); })
+  .catch(e => document.getElementById('screen').replaceChildren(make('p', { textContent: e.message })));
+</script>

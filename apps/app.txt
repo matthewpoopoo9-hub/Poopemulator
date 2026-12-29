@@ -1,0 +1,16 @@
+title Texts
+save chat
+save name
+
+input name Your name
+list chat
+input msg Type a message
+button Send
+  if msg not
+    append chat {name}: {msg}
+    clear msg
+  end
+end
+button Delete chat
+  clear chat
+end
