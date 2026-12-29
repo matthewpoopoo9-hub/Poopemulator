@@ -46,6 +46,12 @@ form#login{display:flex;flex-direction:column;gap:10px;padding:20px}
 main.list{padding:0}
 .bubble.in{align-self:flex-start;margin:0 0 8px 8px;background:linear-gradient(#e4e4e6,#d6d6da 40%,#e3e3e7 70%,#f4f4f6);border-color:#999}
 .bubble.in::after{left:-7px;right:auto;transform:scaleX(-1);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M9 1C9 8 11 11.500 15.500 13.500C10 14 5 13.500 2 11.500Z' fill='%23f2f2f4'/%3E%3Cpath d='M9 1C9 8 11 11.500 15.500 13.500C10 14 5 13.800 1 12.500' fill='none' stroke='%23999'/%3E%3C/svg%3E")}
+#setup{display:flex;flex-direction:column;gap:10px;padding:20px;text-align:center}
+#setup input{height:40px;padding:0 10px;font:inherit;border:1px solid #98a1b0;border-radius:9px}
+#setup .nav{height:40px;font-size:15px;justify-self:stretch}
+footer #attach{flex:none;width:30px;padding:0;font-size:20px;color:#fff;border-color:#3d4f6b;background:linear-gradient(#90a4c4,#4a6796)}
+.bubble img{display:block;max-width:100%;border-radius:8px}
+.bubble a{position:relative;z-index:1;color:#000}
 </style>
 <div id="phone">
 <div id="status"><span>Carrier</span><b id="clock"></b><i></i></div>
@@ -58,14 +64,19 @@ main.list{padding:0}
 <button class="nav" type="button" id="signup">Create account</button>
 <div id="error"></div>
 </form>
+<form id="setup" hidden><b>Choose your name</b><input id="name" maxlength="20" placeholder="Name" required><button class="nav">Save</button></form>
+<div id="groupBar"><button id="newGroup" type="button">New Group</button></div>
 <div id="to">To: <input id="number" type="tel" placeholder="555 123 4567"></div>
 <main id="screen"></main>
-<footer id="bar"><input id="msg" maxlength="1000" autocomplete="off"><button id="send" type="button">Send</button></footer>
+<footer id="bar"><button id="attach" type="button" aria-label="Attach file">+</button><input id="file" type="file" hidden><input id="msg" maxlength="1000" autocomplete="off"><button id="send" type="button">Send</button></footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const SUPABASE_URL = 'https://mieyunljeivhnwsqgrvu.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_iTTvTJQcMbPGq3GHl6XrOg_GsWTt5CG';
+
+const CLOUD_NAME = 'PASTE_CLOUD_NAME';
+const UPLOAD_PRESET = 'PASTE_UPLOAD_PRESET';
 
 const $ = id => document.getElementById(id);
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
@@ -73,54 +84,106 @@ const pretty = n => n.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
 const clockTime = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 let db, me = null, messages = [], view = 'login', peer = '', channel;
 
+let myName = '', names = {}, reporting = false, groups = [];
+
+const groupName = g => g.name + ' (' + g.members.filter(n => n !== me).map(label).join(', ') + ')';
+const target = m => m.group_id ? { group: groups.find(g => g.id === m.group_id) || { id: m.group_id, name: 'Group', members: [] } } : { number: other(m) };
+function sameTarget(a, b) { return a.group ? b.group && b.group.id === a.group.id : !b.group && b.number === a.number; }
+
+async function report(e, id) {
+  e.preventDefault();
+  const { error } = await db.rpc('report', { mid: id });
+  alert(error ? error.message : 'Reported to the moderators.');
+  reporting = false;
+  render();
+}
+const label = n => names[n] || pretty(n);
+
+function content(body) {
+  if (!body.startsWith('https://res.cloudinary.com/' + CLOUD_NAME + '/') || /\s/.test(body)) return body;
+  if (body.includes('/image/upload/') && /\.(png|jpe?g|gif|webp)$/i.test(body)) {
+    const link = make('a', { href: body, target: '_blank', rel: 'noopener' });
+    link.append(make('img', { src: body, alt: 'Photo', onload: () => $('screen').scrollTop = $('screen').scrollHeight }));
+    return link;
+  }
+  return make('a', { href: body, target: '_blank', rel: 'noopener', textContent: 'File: ' + body.split('/').pop() });
+}
+
 const other = m => m.sender === me ? m.recipient : m.sender;
+const isPeerGroup = () => peer && peer.group;
 
 function render() {
   const thread = view === 'thread', list = view === 'list', fresh = view === 'new';
-  $('title').textContent = thread ? pretty(peer) : fresh ? 'New Message' : list ? 'Messages' : 'Texts';
+  $('title').textContent = view === 'setup' ? 'Your Name' : view === 'group' ? 'New Group' : thread ? (peer.group ? groupName(peer.group) : label(peer)) : fresh ? 'New Message' : list ? 'Messages' : 'Texts';
   $('title').style.fontSize = thread ? '15px' : '';
+  $('setup').hidden = view !== 'setup';
   $('back').hidden = !(thread || fresh);
   $('back').textContent = 'Messages';
-  $('action').hidden = view === 'login' || thread || fresh;
-  $('action').textContent = 'New';
+  $('action').hidden = !list && !thread;
+  $('action').textContent = list ? 'New' : isPeerGroup() ? (reporting ? 'Cancel' : 'Add') : (reporting ? 'Cancel' : 'Report');
   $('login').hidden = view !== 'login';
   $('mine').hidden = !list;
-  $('mine').textContent = me ? 'Your number: ' + pretty(me) + '  (tap to log out)' : '';
+  $('mine').textContent = me ? myName + ': ' + pretty(me) + '  (tap to log out)' : '';
   $('to').style.display = fresh ? '' : 'none';
+  $('groupBar').style.display = list ? '' : 'none';
   $('bar').hidden = !(thread || fresh);
-  $('screen').hidden = view === 'login';
+  $('screen').hidden = view === 'login' || view === 'setup';
   $('screen').className = list ? 'list' : '';
   $('screen').replaceChildren();
   if (list) {
-    const latest = new Map();
-    for (const m of messages) latest.set(other(m), m);
-    for (const [number, m] of [...latest].reverse()) {
-      const row = make('button', { className: 'row', onclick: () => open(number) });
-      row.append(make('b', { textContent: pretty(number) }), make('span', { textContent: m.body }));
+    const latest = new Map(), seen = new Set();
+    for (const m of messages) { const t = target(m), key = t.group ? 'g' + t.group.id : t.number; latest.set(key, { t, m }); }
+    for (const g of groups) if (!latest.has('g' + g.id)) latest.set('g' + g.id, { t: { group: g }, m: null });
+    for (const { t, m } of [...latest.values()].reverse()) {
+      const row = make('button', { className: 'row', onclick: () => open(t) });
+      row.append(make('b', { textContent: t.group ? t.group.name : label(t.number) }),
+        make('span', { textContent: !m ? 'No messages yet' : typeof content(m.body) === 'string' ? m.body : 'Attachment' }));
       $('screen').append(row);
     }
     if (!latest.size) $('screen').append(make('p', { textContent: 'No messages yet. Tap New to send one.', style: 'padding:20px;text-align:center' }));
   }
   if (thread) {
     let last = 0;
-    for (const m of messages.filter(m => other(m) === peer)) {
+    for (const m of messages.filter(m => sameTarget(target(m), peer))) {
       const at = new Date(m.created_at);
       if (at - last > 900000) $('screen').append(make('time', { textContent: at.toLocaleDateString([], { month: 'short', day: 'numeric' }) + '  ' + clockTime(at) }));
       last = at;
-      $('screen').append(make('p', { textContent: m.body, className: m.sender === me ? 'bubble' : 'bubble in' }));
+      const bubble = make('p', { className: m.sender === me ? 'bubble' : 'bubble in' });
+      if (peer.group && m.sender !== me) bubble.append(make('b', { textContent: label(m.sender) + ': ', style: 'font-weight:700' }));
+      bubble.append(content(m.body));
+      if (reporting && m.sender !== me) bubble.addEventListener('click', e => report(e, m.id), true);
+      $('screen').append(bubble);
     }
     $('screen').scrollTop = $('screen').scrollHeight;
   }
 }
 
-function open(number) { peer = number; view = 'thread'; render(); }
+function open(t) { peer = t; view = 'thread'; render(); }
 
 async function load() {
   const { data, error } = await db.from('messages').select('*').order('id', { ascending: false }).limit(1000);
   if (error) return alert(error.message);
   messages = data.reverse();
+  const numbers = [...new Set(messages.filter(m => !m.group_id).map(other))];
+  const found = await db.rpc('names', { nums: numbers });
+  for (const p of found.data || []) names[p.number] = p.name;
+  groups = (await db.rpc('my_groups')).data || [];
+  for (const g of groups) for (const n of g.members) if (!(n in names)) { const r = await db.rpc('names', { nums: [n] }); if (r.data?.[0]) names[n] = r.data[0].name; }
   render();
 }
+
+async function check() {
+  if (!me) return;
+  const { data: auth } = await db.auth.getSession();
+  if (!auth.session) return;
+  const { data, error } = await db.from('profiles').select('banned, kicked_at').eq('id', auth.session.user.id).maybeSingle();
+  if (error) return;
+  const reason = !data ? 'This account was deleted.' : data.banned ? 'This account is banned.' : data.kicked_at && new Date(data.kicked_at) > new Date(auth.session.user.last_sign_in_at) ? 'You were kicked. You can log in again.' : '';
+  if (!reason) return;
+  await db.auth.signOut({ scope: 'local' });
+  $('error').textContent = reason;
+}
+setInterval(check, 5000);
 
 async function start(session) {
   if (!session) {
@@ -129,44 +192,102 @@ async function start(session) {
     return render();
   }
   if (me) return;
-  const { data, error } = await db.from('profiles').select('number').eq('id', session.user.id).single();
+  const { data, error } = await db.from('profiles').select('number, name').eq('id', session.user.id).single();
   if (error) return $('error').textContent = error.message;
-  me = data.number; view = 'list';
+  me = data.number; myName = data.name || ''; view = myName ? 'list' : 'setup';
+  const notice = await db.from('notices').select('body').eq('number', me).maybeSingle();
+  if (notice.data) { alert(notice.data.body); await db.rpc('clear_my_notice'); }
   channel = db.channel('inbox')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, load)
     .subscribe(status => status === 'SUBSCRIBED' && load());
   await load();
+  await check();
 }
 
 async function auth(method) {
   if (!$('login').reportValidity()) return;
   $('error').textContent = '';
-  const { data, error } = await db.auth[method]({ email: $('username').value.toLowerCase() + '@users.noreply.github.com', password: $('password').value });
+  const { data, error } = await db.auth[method]({ email: 'texts_app_' + $('username').value.toLowerCase() + '@gmail.com', password: $('password').value });
   if (error) $('error').textContent = /already registered/i.test(error.message) ? 'That username is taken.' : /invalid login/i.test(error.message) ? 'Wrong username or password.' : error.message;
   else if (!data.session) $('error').textContent = 'Turn off Confirm email in Supabase, then use a new username.';
 }
 
 async function send() {
   const body = $('msg').value.trim();
-  const to = view === 'new' ? $('number').value.replace(/\D/g, '') : peer;
   if (!body || $('send').disabled) return;
-  if (to.length !== 10) return alert('Enter a 10 digit number.');
+  const insert = view === 'new' ? { recipient: $('number').value.replace(/\D/g, '') } : peer.group ? { group_id: peer.group.id } : { recipient: peer.number };
+  if (insert.recipient && insert.recipient.length !== 10) return alert('Enter a 10 digit number.');
   $('send').disabled = true;
-  const { error } = await db.from('messages').insert({ sender: me, recipient: to, body });
+  const { error } = await db.from('messages').insert({ sender: me, body, ...insert });
   $('send').disabled = false;
-  if (error) return alert(error.code === '23503' ? 'No one has that number.' : error.message);
+  if (error) return alert(error.message.startsWith('blocked_word') ? 'That message contains a blocked word.' : error.code === '42501' ? 'You cannot send messages. You may be muted or banned.' : error.code === '23503' ? 'No one has that number.' : error.message);
   $('msg').value = '';
-  peer = to; view = 'thread';
+  peer = view === 'new' ? { number: insert.recipient } : peer; view = 'thread';
   await load();
   $('msg').focus();
 }
 
+$('setup').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) return;
+  const { error } = await db.from('profiles').update({ name }).eq('number', me).select().single();
+  if (error) return alert(error.message);
+  myName = name; view = 'list'; render();
+};
+$('attach').onclick = () => {
+  if (CLOUD_NAME.startsWith('PASTE')) return alert('Add your Cloudinary details to index.html first.');
+  $('file').click();
+};
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  if (file.size > 10000000) return alert('Files must be under 10 MB.');
+  const form = new FormData();
+  form.append('file', file);
+  form.append('upload_preset', UPLOAD_PRESET);
+  const to = view === 'new' ? $('number').value.replace(/\D/g, '') : peer;
+  if (to.length !== 10) return alert('Enter a 10 digit number.');
+  $('attach').disabled = true;
+  try {
+    const response = await fetch('https://api.cloudinary.com/v1_1/' + CLOUD_NAME + '/auto/upload', { method: 'POST', body: form });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error.message);
+    const { error } = await db.from('messages').insert({ sender: me, recipient: to, body: result.secure_url });
+    if (error) throw error;
+    peer = to; view = 'thread';
+    await load();
+  } catch (error) { alert(error.message); }
+  $('attach').disabled = false;
+};
 $('login').onsubmit = e => { e.preventDefault(); auth('signInWithPassword'); };
 $('signup').onclick = () => auth('signUp');
 $('send').onclick = send;
 $('msg').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) send(); };
-$('back').onclick = () => { view = 'list'; render(); };
-$('action').onclick = () => { view = 'new'; $('number').value = $('msg').value = ''; render(); };
+$('newGroup').onclick = async () => {
+  const name = prompt('Group name:');
+  if (!name) return;
+  const raw = prompt('Numbers to add, separated by commas:') || '';
+  const nums = raw.split(',').map(s => s.replace(/\D/g, '')).filter(n => n.length === 10);
+  const { data, error } = await db.rpc('create_group', { gname: name, nums });
+  if (error) return alert(error.message);
+  await load();
+  open({ group: groups.find(g => g.id === data) });
+};
+$('back').onclick = () => { reporting = false; view = 'list'; render(); };
+$('action').onclick = async () => {
+  if (view === 'thread' && isPeerGroup()) {
+    const num = prompt('Add someone by their number to ' + peer.group.name + ':')?.replace(/\D/g, '');
+    if (num && num.length === 10) { await db.rpc('add_to_group', { gid: peer.group.id, num }); await load(); }
+    return;
+  }
+  if (view === 'thread') {
+    reporting = !reporting;
+    if (reporting) alert('Tap the message you want to report.');
+    return render();
+  }
+  view = 'new'; $('number').value = $('msg').value = ''; render(); };
 $('mine').onclick = () => db.auth.signOut();
 const tick = () => $('clock').textContent = clockTime(new Date());
 tick();
