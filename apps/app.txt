@@ -1,0 +1,22 @@
+# Edit this file to make your app. Lines starting with # are notes.
+title My First App
+set taps 0
+save taps
+
+text Tapped {taps} times
+button Tap me
+  add taps 1
+end
+button Start over
+  set taps 0
+end
+
+input name Type your name
+button Say hello
+  if name is
+    alert Type your name first
+  end
+  if name not
+    alert Hello, {name}!
+  end
+end
