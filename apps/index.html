@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:700 16px Helvetica,Arial,sans-serif;background:repeating-linear-gradient(90deg,#c5ccd4 0 5px,#cbd2d8 5px 7px) fixed;color:#000}
+header{padding:12px;text-align:center;font-size:20px;color:#fff;text-shadow:0 -1px 0 #0008;background:linear-gradient(#b7c4d5,#8fa2bc 50%,#8094b0 51%,#6d83a3)}
+main{display:flex;flex-direction:column;gap:10px;padding:12px}
+p{margin:0;padding:12px;border:1px solid #a6abb1;border-radius:10px;background:#f7f7f7}
+input{padding:12px;border:1px solid #888;border-radius:10px;font:inherit}
+button{padding:12px;border:1px solid #1d3f7a;border-radius:9px;font:inherit;color:#fff;text-shadow:0 -1px 0 #0008;background:linear-gradient(#6f9be8,#3f72d0 49%,#2a5fc0 51%,#3b74d6)}
+img{max-width:100%;border-radius:10px}
+</style>
+<header>HTML App</header>
+<main>
+  <p id="out">Tapped 0 times</p>
+  <button id="tap">Tap me</button>
+</main>
+<script>
+// Your code goes here.
+let count = 0;
+document.getElementById('tap').onclick = () => {
+  count++;
+  document.getElementById('out').textContent = `Tapped ${count} times`;
+};
+</script>
